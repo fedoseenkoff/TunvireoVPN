@@ -16,18 +16,39 @@ foreach ($line in Get-Content $manifest) {
 function Test-DependencyHash([string]$Path, [string]$Hash) {
     (Test-Path -LiteralPath $Path -PathType Leaf) -and ((Get-FileHash -LiteralPath $Path).Hash -eq $Hash)
 }
-function Get-VerifiedDownload([string]$Path, [string]$Url, [string]$Hash) {
-    if (-not (Test-Path -LiteralPath $Path)) {
-        Invoke-WebRequest -Uri $Url -OutFile $Path
+function Get-VerifiedDownload([string]$Path, [string[]]$Urls, [string]$Hash) {
+    if (Test-Path -LiteralPath $Path) {
+        if (-not (Test-DependencyHash $Path $Hash)) { throw "Unexpected SHA-256 for $Path" }
+        return
     }
-    if (-not (Test-DependencyHash $Path $Hash)) { throw "Unexpected SHA-256 for $Path" }
+
+    $partial = "$Path.$([guid]::NewGuid()).part"
+    try {
+        foreach ($url in $Urls) {
+            try {
+                Invoke-WebRequest -Uri $url -OutFile $partial -TimeoutSec 90 -ErrorAction Stop
+            } catch {
+                Write-Warning "Download failed from $url"
+                continue
+            }
+            if (-not (Test-DependencyHash $partial $Hash)) { throw "Unexpected SHA-256 from $url" }
+            Move-Item -LiteralPath $partial -Destination $Path
+            return
+        }
+        throw "All download sources failed for $Path"
+    } finally {
+        Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue
+    }
 }
 $cache = Join-Path $root "build/downloads"
 New-Item -ItemType Directory -Force $cache, "$vendor/bin", "$vendor/include", "$vendor/lib", "$root/Vendor/windows/wintun" | Out-Null
 $missing = @($expected.Keys | Where-Object { -not (Test-DependencyHash "$vendor/bin/$_" $expected[$_]) })
 if ($missing.Count) {
     if (-not $InstallerPath) { $InstallerPath = Join-Path $cache "openconnect-gui-1.6.2-win64.exe" }
-    Get-VerifiedDownload $InstallerPath "https://www.infradead.org/openconnect-gui/download/openconnect-gui-1.6.2-win64.exe" "DE08D8968E40E219932D01025521F879178EC99246802DB488C0FDAC9FCEF11A"
+    Get-VerifiedDownload $InstallerPath @(
+        "https://www.infradead.org/openconnect-gui/download/openconnect-gui-1.6.2-win64.exe"
+        "https://gitlab.com/api/v4/projects/12274423/jobs/7036542135/artifacts/build/openconnect-gui-1.6.2-win64.exe"
+    ) "DE08D8968E40E219932D01025521F879178EC99246802DB488C0FDAC9FCEF11A"
     $sevenZip = Get-Command 7z.exe -ErrorAction SilentlyContinue
     $sevenZipPath = if ($sevenZip) { $sevenZip.Source } else { Join-Path $env:ProgramFiles "7-Zip/7z.exe" }
     if (-not (Test-Path $sevenZipPath)) { throw "7-Zip is required to extract the verified installer" }
@@ -43,7 +64,10 @@ if ($missing.Count) {
 $headerHash = "72E540494E210B2A31E697CFF97E5F0F1BEA5CB1D7F4A146732DA984335F8CBF"
 if (-not (Test-DependencyHash "$vendor/include/openconnect.h" $headerHash)) {
     if (-not $SourceArchivePath) { $SourceArchivePath = Join-Path $cache "openconnect-9.12.tar.gz" }
-    Get-VerifiedDownload $SourceArchivePath "https://www.infradead.org/openconnect/download/openconnect-9.12.tar.gz" "A2BEDCE3AA4DFE75E36E407E48E8E8BC91D46DEF5335AC9564FBF91BD4B2413E"
+    Get-VerifiedDownload $SourceArchivePath @(
+        "https://www.infradead.org/openconnect/download/openconnect-9.12.tar.gz"
+        "https://distfiles.macports.org/openconnect/openconnect-9.12.tar.gz"
+    ) "A2BEDCE3AA4DFE75E36E407E48E8E8BC91D46DEF5335AC9564FBF91BD4B2413E"
     & tar.exe -xf $SourceArchivePath -C $cache openconnect-9.12/openconnect.h
     if ($LASTEXITCODE) { throw "Header extraction failed" }
     $header = Join-Path $cache "openconnect-9.12/openconnect.h"
