@@ -2,8 +2,8 @@
 set -euo pipefail
 mkdir -p release-assets
 if [[ -z "$MACOS_CERTIFICATE_BASE64" ]]; then
-    [[ "${RELEASE_PUBLISH:-}" != true ]] || { echo "macOS signing required" >&2; exit 1; }
-    ALLOW_ADHOC_DEV=1 SIGN_IDENTITY=- bash build_app.sh
+    [[ "${REQUIRE_RELEASE_SIGNING:-}" != true ]] || { echo "macOS signing required" >&2; exit 1; }
+    SIGN_IDENTITY=- bash build_app.sh
 else
     : "${MACOS_CERTIFICATE_PASSWORD:?}" "${MACOS_SIGN_IDENTITY:?}" "${MACOS_NOTARY_KEY_BASE64:?}" "${MACOS_NOTARY_KEY_ID:?}" "${MACOS_NOTARY_ISSUER:?}"
     signing_dir="$(mktemp -d)"

@@ -1,4 +1,7 @@
 import Foundation
+#if os(macOS)
+import Security
+#endif
 
 public struct HelperCapabilities: Equatable, Sendable {
     public let protocolVersion: Int
@@ -156,9 +159,11 @@ public enum HelperSessionPhase: String, Codable, Sendable, Equatable {
     }
 }
 
-/// NEW-06: Shared code-signing requirement builders ensuring mutual Team ID verification.
+/// NEW-06: Shared code-signing requirement builders ensuring mutual Team ID verification,
+/// with sibling CDHash-pinned ad-hoc fallback when binaries are ad-hoc signed without a Team ID.
 public enum XPCTrustRequirements {
     private static let allowedTeamIDChars = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+    private static let allowedCDHashChars = CharacterSet(charactersIn: "0123456789abcdefABCDEF")
 
     public static func isValidTeamID(_ teamID: String?) -> Bool {
         guard let teamID = teamID?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -167,6 +172,14 @@ public enum XPCTrustRequirements {
             return false
         }
         return teamID.unicodeScalars.allSatisfy { allowedTeamIDChars.contains($0) }
+    }
+
+    public static func isValidCDHash(_ cdHashHex: String?) -> Bool {
+        guard let hex = cdHashHex?.trimmingCharacters(in: .whitespacesAndNewlines),
+              hex.count == 40 else {
+            return false
+        }
+        return hex.unicodeScalars.allSatisfy { allowedCDHashChars.contains($0) }
     }
 
     public static func clientRequirement(
@@ -188,6 +201,117 @@ public enum XPCTrustRequirements {
         }
         return "identifier \"\(bundleID)\" and anchor apple generic and certificate leaf[subject.OU] = \"\(teamID)\""
     }
+
+    public static func adHocClientRequirement(
+        bundleID: String = VPNHelperConstants.appBundleIdentifier,
+        cdHashHex: String?
+    ) -> String? {
+        guard isValidCDHash(cdHashHex),
+              let hex = cdHashHex?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
+            return nil
+        }
+        return "identifier \"\(bundleID)\" and cdhash H\"\(hex)\""
+    }
+
+    public static func adHocHelperRequirement(
+        bundleID: String = VPNHelperConstants.helperBundleIdentifier,
+        cdHashHex: String?
+    ) -> String? {
+        guard isValidCDHash(cdHashHex),
+              let hex = cdHashHex?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
+            return nil
+        }
+        return "identifier \"\(bundleID)\" and cdhash H\"\(hex)\""
+    }
+
+    #if os(macOS)
+    public static func currentProcessSigningInfo() -> [String: Any]? {
+        var selfCode: SecCode?
+        guard SecCodeCopySelf([], &selfCode) == errSecSuccess, let selfCode else {
+            return nil
+        }
+        var staticCode: SecStaticCode?
+        guard SecCodeCopyStaticCode(selfCode, [], &staticCode) == errSecSuccess, let staticCode else {
+            return nil
+        }
+        var infoCF: CFDictionary?
+        guard SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &infoCF) == errSecSuccess,
+              let info = infoCF as? [String: Any] else {
+            return nil
+        }
+        return info
+    }
+
+    public static func currentProcessTeamID() -> String? {
+        guard let info = currentProcessSigningInfo(),
+              let teamID = info[kSecCodeInfoTeamIdentifier as String] as? String,
+              isValidTeamID(teamID) else {
+            return nil
+        }
+        return teamID
+    }
+
+    public static func isAdHocSigningInfo(_ info: [String: Any]) -> Bool {
+        if let teamID = info[kSecCodeInfoTeamIdentifier as String] as? String,
+           !teamID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return false
+        }
+        let flags = (info[kSecCodeInfoFlags as String] as? UInt32)
+            ?? (info[kSecCodeInfoFlags as String] as? NSNumber)?.uint32Value
+            ?? 0
+        return (flags & SecCodeSignatureFlags.adhoc.rawValue) != 0
+    }
+
+    public static func currentProcessIsAdHocSigned() -> Bool {
+        guard let info = currentProcessSigningInfo() else { return false }
+        return isAdHocSigningInfo(info)
+    }
+
+    public static func verifiedAdHocCDHash(at url: URL, expectedIdentifier: String) -> String? {
+        var staticCode: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(url as CFURL, [], &staticCode) == errSecSuccess,
+              let staticCode else {
+            return nil
+        }
+        guard SecStaticCodeCheckValidity(staticCode, [], nil) == errSecSuccess else {
+            return nil
+        }
+        var infoCF: CFDictionary?
+        guard SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &infoCF) == errSecSuccess,
+              let info = infoCF as? [String: Any] else {
+            return nil
+        }
+        guard isAdHocSigningInfo(info),
+              let identifier = info[kSecCodeInfoIdentifier as String] as? String,
+              identifier == expectedIdentifier,
+              let cdHashData = info[kSecCodeInfoUnique as String] as? Data,
+              !cdHashData.isEmpty else {
+            return nil
+        }
+        let hex = cdHashData.map { String(format: "%02x", $0) }.joined()
+        return isValidCDHash(hex) ? hex : nil
+    }
+
+    public static func siblingHelperURL(forAppExecutableURL executableURL: URL? = nil) -> URL? {
+        let rawURL = executableURL ?? Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])
+        let execURL = rawURL.resolvingSymlinksInPath()
+        return execURL.deletingLastPathComponent().appendingPathComponent("TunvireoVPNHelper")
+    }
+
+    public static func siblingAppURL(forHelperExecutableURL executableURL: URL? = nil) -> URL? {
+        let rawURL = executableURL ?? Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])
+        let execURL = rawURL.resolvingSymlinksInPath()
+        let macOSDir = execURL.deletingLastPathComponent()
+        let contentsDir = macOSDir.deletingLastPathComponent()
+        let bundleDir = contentsDir.deletingLastPathComponent()
+        if macOSDir.lastPathComponent == "MacOS",
+           contentsDir.lastPathComponent == "Contents",
+           bundleDir.pathExtension == "app" {
+            return bundleDir
+        }
+        return nil
+    }
+    #endif
 }
 
 public struct TypedConnectRequest: Codable, Sendable, Equatable {

@@ -60,26 +60,10 @@ OUT_DMG="${OUT_DMG:-${REPO_ROOT}/build/${APP_NAME}-${APP_VERSION}-${DMG_ARCH}.dm
 echo "Verifying source app bundle signature: ${APP_BUNDLE}"
 codesign --verify --deep --strict "${APP_BUNDLE}"
 
-# Match build_app.sh signing contract: prefer explicit SIGN_IDENTITY, else detect a valid identity.
-SIGN_ID="${SIGN_IDENTITY:-}"
-if [[ -z "${SIGN_ID}" ]]; then
-    DETECTED="$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' | head -n 1 || true)"
-    if [[ -z "${DETECTED}" ]]; then
-        DETECTED="$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Apple Development:[^"]*\)".*/\1/p' | head -n 1 || true)"
-    fi
-    if [[ -n "${DETECTED}" ]]; then
-        SIGN_ID="${DETECTED}"
-    fi
-fi
-
-if [[ -z "${SIGN_ID}" || "${SIGN_ID}" = "-" ]]; then
-    if [[ "${ALLOW_ADHOC_DEV:-0}" = "1" ]]; then
-        SIGN_ID="-"
-        echo "Warning (ALLOW_ADHOC_DEV=1): skipping DMG signing for ad-hoc development build." >&2
-    else
-        echo "Error: no valid signing identity found for DMG. Set SIGN_IDENTITY or ALLOW_ADHOC_DEV=1 (dev only)." >&2
-        exit 1
-    fi
+# Match build_app.sh signing contract: default to ad-hoc (`-`) unless SIGN_IDENTITY is set.
+SIGN_ID="${SIGN_IDENTITY:--}"
+if [[ "${SIGN_ID}" = "-" ]]; then
+    echo "Ad-hoc build: skipping DMG container signature (app bundle inside DMG is ad-hoc signed)."
 fi
 
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/tunvireo-dmg.XXXXXX")"

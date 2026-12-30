@@ -1587,39 +1587,55 @@ public final class XPCVPNSessionClient: VPNSessionClient, @unchecked Sendable {
     private let startTimeoutSeconds: TimeInterval
     private let controlTimeoutSeconds: TimeInterval
     private let teamIDProvider: @Sendable () -> String?
+    private let adHocHelperCDHashProvider: @Sendable () -> String?
     private let timeoutQueue = DispatchQueue(label: "com.fedoseenkoff.TunvireoVPN.xpc.timeout")
 
     public init(
         serviceName: String = VPNHelperConstants.machServiceName,
         startTimeoutSeconds: TimeInterval = 45.0,
         controlTimeoutSeconds: TimeInterval = 10.0,
-        teamIDProvider: @escaping @Sendable () -> String? = { XPCVPNSessionClient.currentProcessTeamID() }
+        teamIDProvider: @escaping @Sendable () -> String? = { XPCVPNSessionClient.currentProcessTeamID() },
+        adHocHelperCDHashProvider: @escaping @Sendable () -> String? = { XPCVPNSessionClient.bundledAdHocHelperCDHash() }
     ) {
         self.serviceName = serviceName
         self.startTimeoutSeconds = startTimeoutSeconds
         self.controlTimeoutSeconds = controlTimeoutSeconds
         self.teamIDProvider = teamIDProvider
+        self.adHocHelperCDHashProvider = adHocHelperCDHashProvider
     }
 
     public static func currentProcessTeamID() -> String? {
-        var selfCode: SecCode?
-        guard SecCodeCopySelf([], &selfCode) == errSecSuccess, let selfCode else { return nil }
-        var staticCode: SecStaticCode?
-        guard SecCodeCopyStaticCode(selfCode, [], &staticCode) == errSecSuccess, let staticCode else { return nil }
-        var infoCF: CFDictionary?
-        guard SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &infoCF) == errSecSuccess,
-              let info = infoCF as? [String: Any] else { return nil }
-        return info[kSecCodeInfoTeamIdentifier as String] as? String
+        XPCTrustRequirements.currentProcessTeamID()
+    }
+
+    public static func bundledAdHocHelperCDHash() -> String? {
+        guard XPCTrustRequirements.currentProcessIsAdHocSigned(),
+              let helperURL = XPCTrustRequirements.siblingHelperURL() else {
+            return nil
+        }
+        return XPCTrustRequirements.verifiedAdHocCDHash(
+            at: helperURL,
+            expectedIdentifier: VPNHelperConstants.helperBundleIdentifier
+        )
     }
 
     private func makeVerifiedConnection() -> Result<NSXPCConnection, VPNError> {
-        guard let teamID = teamIDProvider(),
-              let requirement = XPCTrustRequirements.helperRequirement(
-                  bundleID: VPNHelperConstants.helperBundleIdentifier,
-                  teamID: teamID
-              ) else {
+        let requirement: String
+        if let teamID = teamIDProvider(),
+           let teamReq = XPCTrustRequirements.helperRequirement(
+               bundleID: VPNHelperConstants.helperBundleIdentifier,
+               teamID: teamID
+           ) {
+            requirement = teamReq
+        } else if let cdHash = adHocHelperCDHashProvider(),
+                  let adHocReq = XPCTrustRequirements.adHocHelperRequirement(
+                      bundleID: VPNHelperConstants.helperBundleIdentifier,
+                      cdHashHex: cdHash
+                  ) {
+            requirement = adHocReq
+        } else {
             return .failure(.trustVerificationFailed(
-                "Не удалось подтвердить Team ID приложения для взаимной проверки подписи XPC-сервиса"
+                "Не удалось подтвердить подпись приложения для взаимной проверки XPC-сервиса"
             ))
         }
 

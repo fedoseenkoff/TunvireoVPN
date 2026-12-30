@@ -13,7 +13,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  RELEASE_PUBLISH: ${{ vars.RELEASE_PUBLISH }}
+  RELEASE_DRAFT: ${{ vars.RELEASE_DRAFT }}
+  REQUIRE_RELEASE_SIGNING: ${{ vars.REQUIRE_RELEASE_SIGNING }}
 
 jobs:
   macos-arm64:
@@ -239,8 +240,11 @@ jobs:
           packages=(*.dmg *.msi *.deb)
           [[ ${#packages[@]} -eq 4 ]]
           sha256sum "${packages[@]}" > SHA256SUMS.txt
-          flags=(--draft)
-          if [[ "$RELEASE_PUBLISH" == true ]]; then
-            flags=()
+          flags=()
+          if [[ "$RELEASE_DRAFT" == true ]]; then
+            flags=(--draft)
+          fi
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release delete "$GITHUB_REF_NAME" --yes
           fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Tunvireo VPN ${GITHUB_REF_NAME#v}" --generate-notes "${flags[@]}" ./*

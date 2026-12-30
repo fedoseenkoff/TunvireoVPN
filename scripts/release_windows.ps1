@@ -6,7 +6,7 @@ try {
     if ($env:WINDOWS_CERTIFICATE_BASE64) {
         [IO.File]::WriteAllBytes($certificate, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_BASE64))
         $parameters.SignPfxPath = $certificate
-    } elseif ($env:RELEASE_PUBLISH -eq "true") {
+    } elseif ($env:REQUIRE_RELEASE_SIGNING -eq "true") {
         throw "Windows signing required"
     }
     & "$PSScriptRoot/../Packaging/windows/build.ps1" @parameters

@@ -5,10 +5,12 @@ It runs the same tests and packaging commands as CI for macOS arm64, Windows
 x64, and Ubuntu amd64 and arm64. It uploads the four installers, SPDX
 inventories and SHA-256 checksums after every build succeeds.
 
-The default is a **draft release** with development packages. macOS uses
-ad hoc signing when a certificate is absent, Windows builds unsigned, and
-Linux produces an unsigned checksum when a GPG key is absent. A mixed set
-of development and signed packages can be inspected in the draft.
+The workflow publishes a GitHub Release automatically after every platform build
+succeeds. When signing secrets are absent, macOS uses ad-hoc signing (`-`),
+Windows builds unsigned, and Linux produces an unsigned SHA-256 checksum. When
+signing secrets are configured, each platform signs its artifacts automatically.
+Set the Actions repository variable `RELEASE_DRAFT` to `true` if you want
+releases created as drafts instead of published immediately.
 
 ## Configuration
 
@@ -37,11 +39,9 @@ the ticket. Windows signs both executables before packaging and signs the
 MSI after packaging. Linux signs each package's SHA-256 manifest with GPG.
 Distribute the GPG public key through a trusted channel for verification.
 
-After completing the [redistribution checks](license-source-manifest.md)
-and signed-package acceptance tests, set the Actions repository variable
-`RELEASE_PUBLISH` to `true`. With this variable enabled, all three signing
-paths must succeed and the release is published automatically. Missing
-signing credentials or any build/test/signing error fails the workflow.
+To require all signing secrets and fail the workflow if any signing credential
+is missing, set the Actions repository variable `REQUIRE_RELEASE_SIGNING` to
+`true`.
 
 ## Trigger
 
@@ -53,6 +53,6 @@ git tag -a v1.0.0 -m "Tunvireo VPN 1.0.0"
 git push origin v1.0.0
 ```
 
-A tag must point to the intended reviewed source commit. The publishing job
-will refuse to overwrite a release that already exists. Review the draft
-and artifacts in GitHub Releases before making a development build public.
+A tag must point to the intended reviewed source commit. If a release for the
+same tag already exists, the publish job replaces it with the newly built
+artifacts.

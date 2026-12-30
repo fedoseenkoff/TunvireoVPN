@@ -18,19 +18,32 @@ public struct XPCClientIdentity: Equatable, Sendable {
 
 public enum XPCClientValidator {
     /// Verifies the connecting XPC client's code signature via its audit token.
-    /// Rejects unsigned, ad-hoc, tampered, or mismatched bundle identifiers / Team IDs.
+    /// Enforces mutual Team ID verification when signed with an Apple certificate,
+    /// or sibling app bundle CDHash verification when both binaries are ad-hoc signed.
     /// Returns the verified identity including effective UID for session ownership checks.
     public static func validate(connection: NSXPCConnection) -> XPCClientIdentity? {
-        guard let teamID = currentProcessTeamID(), !teamID.isEmpty else {
-            // NEW-06: Fail closed when helper itself lacks a valid Team ID.
+        let resolvedTeamID: String
+        let requirementString: String
+
+        if let teamID = currentProcessTeamID(),
+           let teamReq = XPCTrustRequirements.clientRequirement(
+               bundleID: VPNHelperConstants.appBundleIdentifier,
+               teamID: teamID
+           ) {
+            resolvedTeamID = teamID
+            requirementString = teamReq
+        } else if let appCDHash = bundledAdHocAppCDHash(),
+                  let adHocReq = XPCTrustRequirements.adHocClientRequirement(
+                      bundleID: VPNHelperConstants.appBundleIdentifier,
+                      cdHashHex: appCDHash
+                  ) {
+            resolvedTeamID = "ADHOC"
+            requirementString = adHocReq
+        } else {
+            // Fail closed when helper lacks both a valid Team ID and a verified sibling ad-hoc app bundle.
             return nil
         }
-        guard let requirementString = XPCTrustRequirements.clientRequirement(
-            bundleID: VPNHelperConstants.appBundleIdentifier,
-            teamID: teamID
-        ) else {
-            return nil
-        }
+
         guard let auditToken = extractAuditToken(from: connection) else {
             return nil
         }
@@ -61,7 +74,7 @@ public enum XPCClientValidator {
 
         let uid = audit_token_to_euid(auditToken)
         let pid = audit_token_to_pid(auditToken)
-        return XPCClientIdentity(uid: uid, pid: pid, teamID: teamID)
+        return XPCClientIdentity(uid: uid, pid: pid, teamID: resolvedTeamID)
     }
 
     private static func extractAuditToken(from connection: NSXPCConnection) -> audit_token_t? {
@@ -76,20 +89,18 @@ public enum XPCClientValidator {
     }
 
     public static func currentProcessTeamID() -> String? {
-        var selfCode: SecCode?
-        guard SecCodeCopySelf([], &selfCode) == errSecSuccess, let selfCode else {
+        XPCTrustRequirements.currentProcessTeamID()
+    }
+
+    public static func bundledAdHocAppCDHash() -> String? {
+        guard XPCTrustRequirements.currentProcessIsAdHocSigned(),
+              let appURL = XPCTrustRequirements.siblingAppURL() else {
             return nil
         }
-        var staticCode: SecStaticCode?
-        guard SecCodeCopyStaticCode(selfCode, [], &staticCode) == errSecSuccess, let staticCode else {
-            return nil
-        }
-        var infoCF: CFDictionary?
-        guard SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &infoCF) == errSecSuccess,
-              let info = infoCF as? [String: Any] else {
-            return nil
-        }
-        return info[kSecCodeInfoTeamIdentifier as String] as? String
+        return XPCTrustRequirements.verifiedAdHocCDHash(
+            at: appURL,
+            expectedIdentifier: VPNHelperConstants.appBundleIdentifier
+        )
     }
 }
 #endif

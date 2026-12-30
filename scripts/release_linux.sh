@@ -8,7 +8,7 @@ packages=(*.deb)
 cp "../build/deb/${packages[0]%.deb}/usr/share/doc/tunvireo-vpn/SBOM.spdx.json" "linux-$(dpkg --print-architecture).spdx.json"
 sha256sum "${packages[0]}" > "${packages[0]}.sha256"
 if [[ -z "$RELEASE_GPG_KEY_BASE64" ]]; then
-    [[ "${RELEASE_PUBLISH:-}" != true ]] || { echo "Linux signing required" >&2; exit 1; }
+    [[ "${REQUIRE_RELEASE_SIGNING:-}" != true ]] || { echo "Linux signing required" >&2; exit 1; }
 else
     export GNUPGHOME="$(mktemp -d)"
     trap 'gpgconf --kill gpg-agent || true; rm -rf "$GNUPGHOME"' EXIT

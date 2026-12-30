@@ -9,7 +9,7 @@ Native desktop VPN client for connecting to Cisco AnyConnect and other OpenConne
 | Windows 11 x64 | Local build and unit tests | File, Windows certificate store (experimental), or none |
 | Ubuntu 24.04 amd64 | Container build and unit tests | File or none |
 | Ubuntu 24.04 arm64 | Container build and tests | File or none |
-| macOS 27.2+ Apple Silicon | Local build and unit tests (signed build pending) | File, macOS Keychain (external signing; live VPN pending), or none |
+| macOS 27.2+ Apple Silicon | Local build, unit tests, and ad-hoc signed DMG | File, macOS Keychain (external signing; live VPN pending), or none |
 
 ## Supported protocols
 
@@ -58,10 +58,46 @@ Use the compatible Apple SDK and Homebrew OpenConnect dependencies.
 ```sh
 brew install openconnect
 swift test -Xswiftc -strict-concurrency=complete
-SIGN_IDENTITY="YOUR_SIGNING_IDENTITY" bash build_app.sh
+bash build_app.sh
 ```
 
-The build produces `build/TunvireoVPN.app` and `build/TunvireoVPN-<version>-<arch>.dmg` (set `BUILD_DMG=0` to skip DMG creation, or run `bash Packaging/macos/build_dmg.sh` standalone). A matching signing identity for the app and helper is required for normal XPC operation. macOS Keychain client certificates use external signing via `Security.framework` and a GnuTLS custom URL without exporting private keys; signed-bundle and live VPN gateway checks remain pending.
+By default, `build_app.sh` signs the bundled libraries, privileged helper, and app bundle with an **ad-hoc signature (`-`)** and produces `build/TunvireoVPN.app` and `build/TunvireoVPN-<version>-<arch>.dmg` (set `BUILD_DMG=0` to skip DMG creation, or run `bash Packaging/macos/build_dmg.sh` standalone). To sign with an Apple Developer ID or Apple Development certificate instead, pass `SIGN_IDENTITY="YOUR_SIGNING_IDENTITY" bash build_app.sh`. macOS Keychain client certificates use external signing via `Security.framework` and a GnuTLS custom URL without exporting private keys; live VPN gateway checks remain pending.
+
+## Install on macOS (ad-hoc signed app)
+
+Release macOS builds (`TunvireoVPN-<version>-arm64.dmg`) are signed with an **ad-hoc signature** (not notarized with an Apple Developer ID certificate). Because macOS Gatekeeper marks files downloaded from the internet with a quarantine attribute, follow these steps to install and run the app on your Mac:
+
+1. Download `TunvireoVPN-<version>-arm64.dmg` (and optionally `SHA256SUMS.txt`) from GitHub Releases. Verify the checksum if desired:
+
+   ```sh
+   shasum -a 256 TunvireoVPN-1.0.0-arm64.dmg
+   ```
+
+2. Open the `.dmg` and drag **TunvireoVPN.app** into **Applications** (`/Applications`).
+3. Remove the macOS quarantine attribute from the installed app bundle in Terminal (otherwise Gatekeeper will report that Apple could not verify the app or that it is damaged):
+
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/TunvireoVPN.app
+   ```
+
+4. Optionally verify that the ad-hoc signature of the app bundle is intact:
+
+   ```sh
+   codesign --verify --deep --strict /Applications/TunvireoVPN.app
+   ```
+
+5. Launch **Tunvireo VPN** from `/Applications`. If macOS still shows a security prompt on first launch, open **System Settings → Privacy & Security**, scroll to **Security**, and click **Open Anyway**.
+6. To register the privileged background helper (`SMAppService`), enable it in the app and approve **Tunvireo VPN** under **System Settings → General → Login Items & Extensions** when prompted.
+7. *(Optional, only for **Server default** routing mode)* — `Server routes only` and `Custom routes` work without `vpnc-script`. If you use **Server default** mode on macOS, install the bundled `vpnc-script` as root so the privileged helper trusts it:
+
+   ```sh
+   sudo mkdir -p /Library/TunvireoVPN/bin
+   sudo install -o root -g wheel -m 755 \
+     /Applications/TunvireoVPN.app/Contents/Resources/vpnc-script \
+     /Library/TunvireoVPN/bin/vpnc-script
+   ```
+
+> **Trust note:** In ad-hoc builds, mutual XPC verification between the GUI app and the privileged helper pins each peer by bundle identifier and sibling binary `cdhash` inside the same `.app` bundle. Builds signed with a Developer ID / Apple Development certificate (`SIGN_IDENTITY=...`) enforce mutual Apple Team ID verification instead.
 
 ## Connect
 

@@ -17,7 +17,11 @@ Use a Mac with a compatible Apple SDK, Swift, Python 3 and Homebrew.
     python3 scripts/check_release_metadata.py
     swift test -Xswiftc -strict-concurrency=complete
 
-For a working signed app and XPC helper, select an available signing identity:
+To build an ad-hoc signed app and DMG (default):
+
+    bash build_app.sh
+
+To sign with an Apple Development or Developer ID certificate instead:
 
     security find-identity -v -p codesigning
     SIGN_IDENTITY="YOUR_SIGNING_IDENTITY" bash build_app.sh
@@ -27,9 +31,9 @@ build/TunvireoVPN-<version>-<arch>.dmg (pass `BUILD_DMG=0` to skip DMG
 creation, or run `bash Packaging/macos/build_dmg.sh` separately). The script
 expects libopenconnect and vpnc-script under the Homebrew prefix or an explicit
 OPENCONNECT_PREFIX.
-For a development packaging-only check without an identity, use
-ALLOW_ADHOC_DEV=1 SIGN_IDENTITY=- bash build_app.sh. This does not establish
-mutual Team ID trust for normal privileged VPN operation.
+In ad-hoc builds, XPC mutual verification pins the sibling app/helper binary by
+bundle identifier and CDHash; builds signed with an Apple certificate enforce
+mutual Team ID verification.
 
 ## Verification on a dedicated test Mac
 

@@ -308,33 +308,22 @@ cat > "${CONTENTS_DIR}/Info.plist" << EOF
 </plist>
 EOF
 
-# NEW-06: Refuse ad-hoc signing by default for privileged helper release builds
-SIGN_ID="${SIGN_IDENTITY:-}"
-if [ -z "${SIGN_ID}" ]; then
-    DETECTED="$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Apple Development:[^"]*\)".*/\1/p' | head -n 1 || true)"
-    if [ -n "${DETECTED}" ]; then
-        SIGN_ID="${DETECTED}"
-    fi
+# Default to ad-hoc signing (`-`) unless an explicit SIGN_IDENTITY is provided.
+SIGN_ID="${SIGN_IDENTITY:--}"
+
+if [ "${SIGN_ID}" = "-" ]; then
+    echo "Signing with ad-hoc identity (-)."
+else
+    echo "Signing with identity: ${SIGN_ID}"
 fi
 
-if [ -z "${SIGN_ID}" ] || [ "${SIGN_ID}" = "-" ]; then
-    if [ "${ALLOW_ADHOC_DEV:-0}" = "1" ]; then
-        SIGN_ID="-"
-        echo "Warning (ALLOW_ADHOC_DEV=1): ad-hoc signing disables mutual Team ID XPC trust." >&2
-    else
-        echo "Error: no valid Apple Development / Developer ID signing identity found. Refusing ad-hoc build of privileged helper. Set SIGN_IDENTITY or ALLOW_ADHOC_DEV=1 (dev only)." >&2
-        exit 1
-    fi
-fi
-
-echo "Signing with identity: ${SIGN_ID}"
 if [ "${SIGN_ID}" = "-" ]; then
     for dylib in "${FRAMEWORKS_DIR}"/*.dylib; do
         codesign --force --sign - "${dylib}"
     done
     codesign --force --sign - --identifier "com.fedoseenkoff.TunvireoVPN.helper" "${MACOS_DIR}/${HELPER_NAME}"
     python3 scripts/package_licenses.py --stage "${CONTENTS_DIR}" --destination "${RESOURCES_DIR}/Legal" --platform macos
-    codesign --force --sign - "${BUNDLE_DIR}"
+    codesign --force --sign - --identifier "com.fedoseenkoff.TunvireoVPN" "${BUNDLE_DIR}"
 else
     for dylib in "${FRAMEWORKS_DIR}"/*.dylib; do
         codesign --force --options runtime --sign "${SIGN_ID}" "${dylib}"
@@ -358,7 +347,6 @@ echo "Done: $(pwd)/${BUNDLE_DIR}"
 
 if [ "${BUILD_DMG:-1}" = "1" ]; then
     SIGN_IDENTITY="${SIGN_ID}" \
-    ALLOW_ADHOC_DEV="${ALLOW_ADHOC_DEV:-0}" \
     APP_VERSION="${APP_VERSION}" \
         bash "${SCRIPT_DIR}/Packaging/macos/build_dmg.sh" "${SCRIPT_DIR}/${BUNDLE_DIR}"
 fi

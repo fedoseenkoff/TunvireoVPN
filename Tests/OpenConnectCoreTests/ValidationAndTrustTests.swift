@@ -1,4 +1,7 @@
 import XCTest
+#if os(macOS)
+import Security
+#endif
 #if canImport(Darwin)
 import Darwin
 #elseif canImport(Glibc)
@@ -154,6 +157,121 @@ final class ValidationAndTrustTests: XCTestCase {
         XCTAssertTrue(XPCTrustRequirements.clientRequirement(teamID: "ABCDE12345")?.contains("ABCDE12345") == true)
         XCTAssertTrue(XPCTrustRequirements.helperRequirement(teamID: "ABCDE12345")?.contains("ABCDE12345") == true)
     }
+
+    func testXPCTrustRequirementsAdHocCDHashValidation() {
+        let validLower = "0123456789abcdef0123456789abcdef01234567"
+        let validUpper = "0123456789ABCDEF0123456789ABCDEF01234567"
+
+        XCTAssertFalse(XPCTrustRequirements.isValidCDHash(nil))
+        XCTAssertFalse(XPCTrustRequirements.isValidCDHash(""))
+        XCTAssertFalse(XPCTrustRequirements.isValidCDHash("012345"))
+        XCTAssertFalse(XPCTrustRequirements.isValidCDHash(validLower + "0"))
+        XCTAssertFalse(XPCTrustRequirements.isValidCDHash("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"))
+        XCTAssertFalse(XPCTrustRequirements.isValidCDHash("bad\"inject0123456789abcdef0123456789abcd"))
+
+        XCTAssertNil(XPCTrustRequirements.adHocClientRequirement(cdHashHex: nil))
+        XCTAssertNil(XPCTrustRequirements.adHocHelperRequirement(cdHashHex: "not-a-hash"))
+
+        let clientReq = XPCTrustRequirements.adHocClientRequirement(cdHashHex: validUpper)
+        XCTAssertEqual(
+            clientReq,
+            "identifier \"\(VPNHelperConstants.appBundleIdentifier)\" and cdhash H\"\(validLower)\""
+        )
+        let helperReq = XPCTrustRequirements.adHocHelperRequirement(cdHashHex: validLower)
+        XCTAssertEqual(
+            helperReq,
+            "identifier \"\(VPNHelperConstants.helperBundleIdentifier)\" and cdhash H\"\(validLower)\""
+        )
+    }
+
+    #if os(macOS)
+    func testAdHocSiblingCDHashVerificationAndSpoofRejection() throws {
+        let fm = FileManager.default
+        let tempRoot = fm.temporaryDirectory.appendingPathComponent("tunvireo-adhoc-test-\(UUID().uuidString)")
+        try fm.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: tempRoot) }
+
+        let appBundle = tempRoot.appendingPathComponent("TunvireoVPN.app")
+        let macOSDir = appBundle.appendingPathComponent("Contents/MacOS")
+        try fm.createDirectory(at: macOSDir, withIntermediateDirectories: true)
+
+        let infoPlist = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+            <key>CFBundleExecutable</key>
+            <string>TunvireoVPN</string>
+            <key>CFBundleIdentifier</key>
+            <string>\(VPNHelperConstants.appBundleIdentifier)</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+        </dict>
+        </plist>
+        """
+        try infoPlist.write(
+            to: appBundle.appendingPathComponent("Contents/Info.plist"),
+            atomically: true,
+            encoding: .utf8
+        )
+
+        let appExec = macOSDir.appendingPathComponent("TunvireoVPN")
+        let helperExec = macOSDir.appendingPathComponent("TunvireoVPNHelper")
+        let spoofExec = tempRoot.appendingPathComponent("SpoofApp")
+
+        try fm.copyItem(atPath: "/usr/bin/true", toPath: appExec.path)
+        try fm.copyItem(atPath: "/usr/bin/true", toPath: helperExec.path)
+        try fm.copyItem(atPath: "/usr/bin/false", toPath: spoofExec.path)
+
+        func runCodesign(_ args: [String]) throws {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+            p.arguments = args
+            try p.run()
+            p.waitUntilExit()
+            XCTAssertEqual(p.terminationStatus, 0, "codesign \(args) failed")
+        }
+
+        try runCodesign(["--force", "--sign", "-", "--identifier", VPNHelperConstants.helperBundleIdentifier, helperExec.path])
+        try runCodesign(["--force", "--sign", "-", "--identifier", VPNHelperConstants.appBundleIdentifier, appBundle.path])
+        try runCodesign(["--force", "--sign", "-", "--identifier", VPNHelperConstants.appBundleIdentifier, spoofExec.path])
+
+        XCTAssertEqual(
+            XPCTrustRequirements.siblingHelperURL(forAppExecutableURL: appExec)?.path,
+            helperExec.resolvingSymlinksInPath().path
+        )
+        XCTAssertEqual(
+            XPCTrustRequirements.siblingAppURL(forHelperExecutableURL: helperExec)?.path,
+            appBundle.resolvingSymlinksInPath().path
+        )
+
+        let helperHash = try XCTUnwrap(
+            XPCTrustRequirements.verifiedAdHocCDHash(at: helperExec, expectedIdentifier: VPNHelperConstants.helperBundleIdentifier)
+        )
+        let appHash = try XCTUnwrap(
+            XPCTrustRequirements.verifiedAdHocCDHash(at: appBundle, expectedIdentifier: VPNHelperConstants.appBundleIdentifier)
+        )
+        XCTAssertNil(
+            XPCTrustRequirements.verifiedAdHocCDHash(at: helperExec, expectedIdentifier: "com.example.wrong")
+        )
+
+        let clientReqStr = try XCTUnwrap(XPCTrustRequirements.adHocClientRequirement(cdHashHex: appHash))
+        let helperReqStr = try XCTUnwrap(XPCTrustRequirements.adHocHelperRequirement(cdHashHex: helperHash))
+
+        func checkStaticValidity(url: URL, requirementString: String) -> OSStatus {
+            var staticCode: SecStaticCode?
+            XCTAssertEqual(SecStaticCodeCreateWithPath(url as CFURL, [], &staticCode), errSecSuccess)
+            var req: SecRequirement?
+            XCTAssertEqual(SecRequirementCreateWithString(requirementString as CFString, [], &req), errSecSuccess)
+            return SecStaticCodeCheckValidityWithErrors(staticCode!, [], req, nil)
+        }
+
+        XCTAssertEqual(checkStaticValidity(url: appBundle, requirementString: clientReqStr), errSecSuccess)
+        XCTAssertEqual(checkStaticValidity(url: helperExec, requirementString: helperReqStr), errSecSuccess)
+        // Spoofed binary with identical bundle identifier but different CDHash must be rejected.
+        XCTAssertNotEqual(checkStaticValidity(url: spoofExec, requirementString: clientReqStr), errSecSuccess)
+    }
+    #endif
 
     /// AUD-03 & AUD-06: Dual-stack, longest-prefix override, exclusions, scoped DNS, and failed inspection.
     func testTunnelVerifierPolicyAwareRoutingAndScopedDNS() {
