@@ -1,0 +1,5 @@
+[D-BUS Service]
+Name=com.fedoseenkoff.TunvireoVPN.Helper
+Exec=/usr/libexec/tunvireo-vpn/TunvireoVPNLinuxHelper
+User=root
+SystemdService=tunvireo-vpn-helper.service

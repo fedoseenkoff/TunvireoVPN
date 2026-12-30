@@ -1,0 +1,45 @@
+[Unit]
+Description=Tunvireo VPN Privileged Helper Service
+After=network-online.target dbus.service systemd-resolved.service
+Wants=network-online.target
+Requires=dbus.service
+
+[Service]
+Type=dbus
+BusName=com.fedoseenkoff.TunvireoVPN.Helper
+ExecStart=/usr/libexec/tunvireo-vpn/TunvireoVPNLinuxHelper
+User=root
+Restart=on-failure
+RestartSec=2s
+KillSignal=SIGTERM
+TimeoutStopSec=25s
+
+# Persistent journal (/var/lib/tunvireo-vpn-helper) & ephemeral runtime dir (/run/tunvireo-vpn-helper)
+StateDirectory=tunvireo-vpn-helper
+StateDirectoryMode=0700
+RuntimeDirectory=tunvireo-vpn-helper
+RuntimeDirectoryMode=0700
+
+# Least-privilege sandbox and capabilities
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_NET_ADMIN
+AmbientCapabilities=CAP_NET_ADMIN
+ProtectSystem=strict
+# Legacy vpnc-script stores route backups in this shared runtime directory.
+ReadWritePaths=-/run/vpnc
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+DevicePolicy=closed
+DeviceAllow=/dev/net/tun rw
+
+[Install]
+WantedBy=multi-user.target

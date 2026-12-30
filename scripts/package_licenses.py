@@ -1,0 +1,122 @@
+"""Install attribution and generate a per-file SPDX 2.3 inventory for a staged package."""
+
+import argparse
+import datetime
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import uuid
+
+
+ROOT = Path(__file__).resolve().parents[1]
+WINTUN_SHA256 = "e5da8447dc2c320edc0fc52fa01885c103de8c118481f683643cacc3220dafce"
+
+
+def digest(path, algorithm):
+    checksum = hashlib.new(algorithm)
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            checksum.update(block)
+    return checksum.hexdigest()
+
+
+def inventory(stage, platform, final_signed=False):
+    files = []
+    wintun_verified = False
+    for path in sorted(stage.rglob("*")):
+        if not path.is_file():
+            continue
+        name = path.name.lower()
+        if not (name.endswith((".dll", ".exe", ".dylib")) or ".so" in name
+                or name in {"vpnc-script", "tunvireo-vpn", "tunvireovpn",
+                            "tunvireovpnhelper", "tunvireovpnlinuxhelper"}):
+            continue
+        relative = path.relative_to(stage).as_posix()
+        sha256 = digest(path, "sha256")
+        license_id = "NOASSERTION"
+        if name == "wintun.dll" and sha256 == WINTUN_SHA256:
+            license_id = "LicenseRef-Wintun-Prebuilt-0.14.1"
+            wintun_verified = True
+        files.append({
+            "SPDXID": f"SPDXRef-File-{len(files) + 1}",
+            "fileName": "./" + relative,
+            "checksums": [
+                {"algorithm": "SHA1", "checksumValue": digest(path, "sha1")},
+                {"algorithm": "SHA256", "checksumValue": sha256},
+            ],
+            "licenseConcluded": license_id,
+            "licenseInfoInFiles": ["NOASSERTION"],
+            "copyrightText": "NOASSERTION",
+        })
+    document = {
+        "spdxVersion": "SPDX-2.3",
+        "dataLicense": "CC0-1.0",
+        "SPDXID": "SPDXRef-DOCUMENT",
+        "name": f"TunvireoVPN-{platform}-binary-inventory",
+        "documentNamespace": f"urn:uuid:{uuid.uuid4()}",
+        "creationInfo": {
+            "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "creators": ["Tool: TunvireoVPN package_licenses.py"],
+        },
+        "documentComment": ("macOS inventory is captured before final bundle signing; "
+                            "final main executable signature may change its checksum."
+                            if platform == "macos" and not final_signed else "Inventory of binary files."),
+        "files": files,
+        "relationships": [
+            {"spdxElementId": "SPDXRef-DOCUMENT", "relationshipType": "DESCRIBES",
+             "relatedSpdxElement": file["SPDXID"]} for file in files
+        ],
+    }
+    if wintun_verified:
+        document["hasExtractedLicensingInfos"] = [{
+            "licenseId": "LicenseRef-Wintun-Prebuilt-0.14.1",
+            "name": "Wintun 0.14.1 Prebuilt Binaries License",
+            "extractedText": (ROOT / "licenses/Wintun-Prebuilt.txt").read_text(encoding="utf-8"),
+            "seeAlsos": ["https://www.wintun.net/"],
+        }]
+    return document
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stage", type=Path, required=True)
+    outputs = parser.add_mutually_exclusive_group(required=True)
+    outputs.add_argument("--destination", type=Path)
+    outputs.add_argument("--inventory-output", type=Path,
+                         help="Write a final inventory without changing the staged package")
+    parser.add_argument("--platform", choices=("windows", "linux", "macos"), required=True)
+    args = parser.parse_args()
+    stage = args.stage.resolve(strict=True)
+    if args.inventory_output:
+        output = args.inventory_output.resolve()
+        if output.is_relative_to(stage):
+            parser.error("final inventory must be outside the signed package")
+        output.write_text(json.dumps(inventory(stage, args.platform, final_signed=True),
+                                    indent=2) + "\n", encoding="utf-8")
+        print(f"Final binary inventory: {output}")
+        return
+    destination = args.destination.resolve()
+    if not destination.is_relative_to(stage):
+        parser.error("destination must be inside the staged package")
+    destination.mkdir(parents=True, exist_ok=True)
+    for filename in ("LICENSE", "NOTICE"):
+        shutil.copy2(ROOT / filename, destination / filename)
+    for filename in ("third-party-licenses.md", "license-source-manifest.md"):
+        shutil.copy2(ROOT / "docs" / filename, destination / filename)
+    shutil.copytree(ROOT / "licenses", destination / "licenses", dirs_exist_ok=True)
+    # Preserve the original distributor's notice, even though its title is GPLv2.
+    if args.platform == "windows":
+        shutil.copy2(ROOT / "Vendor/windows/openconnect/LICENSE.txt",
+                     destination / "openconnect-distributor-original.txt")
+    (destination / "SBOM.spdx.json").write_text(
+        json.dumps(inventory(stage, args.platform), indent=2) + "\n", encoding="utf-8")
+    if args.platform != "windows":
+        for path in destination.rglob("*"):
+            path.chmod(0o755 if path.is_dir() else 0o644)
+        destination.chmod(0o755)
+    print(f"License materials and binary inventory: {destination}")
+
+
+if __name__ == "__main__":
+    main()

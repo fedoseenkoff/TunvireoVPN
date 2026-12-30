@@ -1,0 +1,29 @@
+name: Bug report
+description: Report a reproducible application problem
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Application version
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS and architecture
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps and expected behavior
+      description: Include routing mode and certificate source if relevant. Use synthetic addresses and redact credentials and corporate details.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Actual result
+      description: Include only the sanitized error message.
+    validations:
+      required: true

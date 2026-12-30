@@ -1,0 +1,15 @@
+# Windows x64 toolchain
+
+Validated locally with Windows 11, Swift 6.4.4, MSVC 14.44 and WiX 7.0.1. Install the matching Windows SDK and toolchain using the official Swift installation instructions: https://www.swift.org/install/windows/.
+
+Run prepare_dependencies.ps1 to prepare verified local dependencies from the original OpenConnect GUI 1.6.2 Windows installer and OpenConnect 9.12 source tarball. The file hashes and original distributor notice are in dependencies/. The import library is generated for x64 using the checked-in export definition and MSVC lib.exe.
+
+```powershell
+pwsh -NoProfile -File Packaging/windows/prepare_dependencies.ps1
+pwsh -NoProfile -File Packaging/windows/probe.ps1
+pwsh -NoProfile -File Packaging/windows/test.ps1 -Suite Unit
+```
+
+If the upstream download is unavailable, supply the matching archives via -InstallerPath and -SourceArchivePath. The script verifies their hashes before extraction. It never launches the upstream installer. See ../../docs/license-source-manifest.md for remaining redistribution checks.
+
+Use a development VM for testing service installation and changes to VPN routing. Record failures from Windows application control rather than changing security settings automatically.

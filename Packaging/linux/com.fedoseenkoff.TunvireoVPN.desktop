@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Tunvireo VPN
+Comment=Secure Access. Flexible Routing.
+Comment[ru]=Безопасный доступ. Гибкая маршрутизация.
+Exec=/usr/bin/tunvireo-vpn
+Icon=com.fedoseenkoff.TunvireoVPN
+Terminal=false
+Categories=Network;RemoteAccess;
+StartupNotify=true

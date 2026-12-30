@@ -1,0 +1,15 @@
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+*.swift text eol=lf
+*.c text eol=lf
+*.h text eol=lf
+*.png binary
+*.icns binary
+*.ico binary
+*.res binary
+*.dll binary
+*.lib binary
+licenses/** -text -whitespace
+Packaging/windows/dependencies/distributor-LICENSE.txt -text -whitespace

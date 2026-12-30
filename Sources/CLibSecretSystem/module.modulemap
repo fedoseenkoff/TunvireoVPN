@@ -1,0 +1,6 @@
+module CLibSecretSystem [system] {
+  header "libsecret/secret.h"
+  link "secret-1"
+  link "glib-2.0"
+  export *
+}

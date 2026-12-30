@@ -1,0 +1,145 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="Tunvireo VPN"
+           Manufacturer="fedoseenkoff"
+           Version="$(var.ProductVersion)"
+           UpgradeCode="B7D94C58-3F42-4C6B-9E8A-1D2E3F4A5B6C"
+           Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed."
+                  AllowSameVersionUpgrades="yes"
+                  Schedule="afterInstallValidate" />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="TunvireoVPN.ico" SourceFile="$(var.IconPath)" />
+
+    <Property Id="ARPPRODUCTICON" Value="TunvireoVPN.ico" />
+    <Property Id="ARPCOMMENTS" Value="Tunvireo VPN — Secure Access. Flexible Routing." />
+    <Property Id="ARPCONTACT" Value="fedoseenkoff" />
+    <Property Id="INSTALLDESKTOPSHORTCUT" Value="1" />
+
+    <!-- Remember previously selected custom install directory across upgrades -->
+    <Property Id="PREVIOUS_INSTALLFOLDER">
+      <RegistrySearch Id="FindInstallDir"
+                      Root="HKLM"
+                      Key="SOFTWARE\TunvireoVPN"
+                      Name="InstallDir"
+                      Type="raw" />
+    </Property>
+    <SetDirectory Id="INSTALLFOLDER" Value="[PREVIOUS_INSTALLFOLDER]" Condition="PREVIOUS_INSTALLFOLDER" Sequence="both" />
+
+    <!-- Interactive WiX UI Wizard (Welcome, EULA, Install Folder, Ready, Progress, Finish) -->
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtfPath)" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.BannerBmpPath)" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.DialogBmpPath)" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Tunvireo VPN" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+
+    <CustomAction Id="LaunchApplication"
+                  FileRef="TunvireoVPNWindows.exe"
+                  ExeCommand=""
+                  Execute="immediate"
+                  Impersonate="yes"
+                  Return="asyncNoWait" />
+    <UI>
+      <Publish Dialog="ExitDialog"
+               Control="Finish"
+               Event="DoAction"
+               Value="LaunchApplication"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed" />
+    </UI>
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="TunvireoVPN" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="CommonAppDataFolder">
+      <Directory Id="PROGRAMDATA_OC" Name="TunvireoVPN">
+        <Directory Id="PROGRAMDATA_TMP" Name="tmp" />
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="Tunvireo VPN" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder" />
+
+    <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
+      <Component Id="GuiExecutable" Guid="A1111111-2222-3333-4444-555555555501">
+        <File Id="TunvireoVPNWindows.exe"
+              Source="$(var.StageDir)\TunvireoVPNWindows.exe"
+              KeyPath="yes" />
+        <Shortcut Id="StartMenuShortcut"
+                  Directory="ApplicationProgramsFolder"
+                  Name="Tunvireo VPN"
+                  Target="[#TunvireoVPNWindows.exe]"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="TunvireoVPN.ico"
+                  Advertise="no" />
+        <RemoveFolder Id="RemoveAppMenuFolder" Directory="ApplicationProgramsFolder" On="uninstall" />
+      </Component>
+
+      <Component Id="HelperServiceExecutable" Guid="A1111111-2222-3333-4444-555555555502">
+        <File Id="TunvireoVPNWindowsHelper.exe"
+              Source="$(var.StageDir)\TunvireoVPNWindowsHelper.exe"
+              KeyPath="yes" />
+        <ServiceInstall Id="InstallTunvireoVPNService"
+                        Name="TunvireoVPNService"
+                        DisplayName="Tunvireo VPN Helper Service"
+                        Description="Privileged local service managing Wintun tunnel, routes, and split DNS for Tunvireo VPN."
+                        Type="ownProcess"
+                        Start="auto"
+                        ErrorControl="normal"
+                        Vital="yes"
+                        Account="LocalSystem" />
+        <ServiceControl Id="ControlTunvireoVPNService"
+                        Name="TunvireoVPNService"
+                        Start="install"
+                        Stop="both"
+                        Remove="uninstall"
+                        Wait="yes" />
+      </Component>
+
+      <Component Id="InstallMetadataRegistry" Guid="A1111111-2222-3333-4444-555555555506">
+        <RegistryKey Root="HKLM" Key="SOFTWARE\TunvireoVPN">
+          <RegistryValue Name="InstallDir" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+          <RegistryValue Name="Version" Type="string" Value="$(var.ProductVersion)" />
+        </RegistryKey>
+      </Component>
+
+      <Component Id="DesktopShortcutComponent" Guid="A1111111-2222-3333-4444-555555555507" Condition="INSTALLDESKTOPSHORTCUT = 1">
+        <Shortcut Id="DesktopShortcut"
+                  Directory="DesktopFolder"
+                  Name="Tunvireo VPN"
+                  Target="[#TunvireoVPNWindows.exe]"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="TunvireoVPN.ico"
+                  Advertise="no" />
+        <RegistryValue Root="HKLM"
+                       Key="SOFTWARE\TunvireoVPN"
+                       Name="DesktopShortcut"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+
+      <!-- Bundle all runtime DLLs (libopenconnect, GnuTLS, Wintun, Swift runtime) and .bundle/.resources -->
+      <Files Include="$(var.StageDir)\**">
+        <Exclude Files="$(var.StageDir)\TunvireoVPNWindows.exe" />
+        <Exclude Files="$(var.StageDir)\TunvireoVPNWindowsHelper.exe" />
+      </Files>
+    </ComponentGroup>
+
+    <ComponentGroup Id="ProgramDataDirs" Directory="PROGRAMDATA_OC">
+      <Component Id="CreateDataDirs" Guid="A1111111-2222-3333-4444-555555555505">
+        <CreateFolder />
+        <CreateFolder Directory="PROGRAMDATA_TMP" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="MainFeature" Title="Tunvireo VPN" Level="1">
+      <ComponentGroupRef Id="ProductComponents" />
+      <ComponentGroupRef Id="ProgramDataDirs" />
+    </Feature>
+  </Package>
+</Wix>

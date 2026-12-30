@@ -1,0 +1,5 @@
+module COpenConnectSystem [system] {
+  header "openconnect.h"
+  link "openconnect"
+  export *
+}

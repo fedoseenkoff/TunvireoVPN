@@ -1,0 +1,17 @@
+Tunvireo VPN
+Copyright (c) 2026-2027 fedoseenkoff
+
+The original application code and original assets are licensed under MIT
+(see LICENSE). Third-party works retain their respective copyright and
+license terms. The MIT grant does not cover third-party binaries or code.
+
+This product uses OpenConnect, licensed under LGPL-2.1-only with BSD
+notices for certain portions. See licenses/OpenConnect-notices.html and
+licenses/LGPL-2.1-only.txt.
+
+See third-party-licenses.md and license-source-manifest.md for component
+attribution, source locations and the outstanding distribution checks.
+The inventory SBOM.spdx.json identifies staged binaries by SHA-256.
+
+No affiliation with or endorsement by the vendors of compatible VPN
+protocols is claimed.
