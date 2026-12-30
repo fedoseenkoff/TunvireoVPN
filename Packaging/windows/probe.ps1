@@ -48,19 +48,19 @@ if (Test-Path $vcvars) {
     $failed = 1
 }
 
-# Signed WiX CLI v7
+# WiX CLI
 $wixCommand = Get-Command wix.exe -ErrorAction SilentlyContinue
 $wixExe = if ($wixCommand) { $wixCommand.Source } else { Join-Path $env:ProgramFiles "WiX Toolset v7.0/bin/wix.exe" }
 if (Test-Path $wixExe) {
     $wixVer = & $wixExe --version 2>&1
     if ($LASTEXITCODE -eq 0) {
-        Write-Host "WiX v7: OK ($wixVer)"
+        Write-Host "WiX CLI: OK ($wixVer)"
     } else {
-        Write-Warning "WiX v7 failed with exit code $LASTEXITCODE"
+        Write-Warning "WiX CLI failed with exit code $LASTEXITCODE"
         $failed = 1
     }
 } else {
-    Write-Warning "Signed WiX v7 not found at $wixExe"
+    Write-Warning "WiX CLI not found at $wixExe"
     $failed = 1
 }
 

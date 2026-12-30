@@ -122,14 +122,13 @@ jobs:
           Split-Path $swift.Source | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
           $sdk = [Environment]::GetEnvironmentVariable("SDKROOT","User")
           if ($sdk) { "SDKROOT=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
-          if (-not (Get-Command wix -ErrorAction SilentlyContinue)) {
-            dotnet tool install --global wix --version 7.0.1
-            if ($LASTEXITCODE) { throw "WiX installation failed" }
-            Join-Path $env:USERPROFILE ".dotnet/tools" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
-          }
+          $wixDir = Join-Path $env:RUNNER_TEMP "wix"
+          dotnet tool install --tool-path $wixDir wix --version 5.0.2
+          if ($LASTEXITCODE) { throw "WiX installation failed" }
+          $wixDir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
       - name: Install WiX UI extension
         shell: pwsh
-        run: wix extension add --global WixToolset.UI.wixext/7.0.1
+        run: wix extension add --global WixToolset.UI.wixext/5.0.2
       - name: Verify and prepare dependencies
         shell: pwsh
         run: .\Packaging\windows\prepare_dependencies.ps1

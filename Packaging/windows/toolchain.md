@@ -2,6 +2,8 @@
 
 Validated locally with Windows 11, Swift 6.4.4, MSVC 14.44 and WiX 7.0.1. Install the matching Windows SDK and toolchain using the official Swift installation instructions: https://www.swift.org/install/windows/.
 
+GitHub Actions uses WiX 5.0.2 with WixToolset.UI.wixext 5.0.2. For local builds, install the UI extension matching the WiX CLI version.
+
 Run prepare_dependencies.ps1 to prepare verified local dependencies from the original OpenConnect GUI 1.6.2 Windows installer and OpenConnect 9.12 source tarball. The file hashes and original distributor notice are in dependencies/. The import library is generated for x64 using the checked-in export definition and MSVC lib.exe.
 
 ```powershell
