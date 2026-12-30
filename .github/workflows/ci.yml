@@ -13,7 +13,7 @@ jobs:
     name: macOS (arm64)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check test hygiene
         run: |
           python3 scripts/check_test_hygiene.py
@@ -49,7 +49,7 @@ jobs:
     name: Ubuntu (amd64)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check test hygiene
         run: |
           python3 scripts/check_test_hygiene.py
@@ -77,7 +77,7 @@ jobs:
     name: Ubuntu (arm64)
     runs-on: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check test hygiene
         run: |
           python3 scripts/check_test_hygiene.py
@@ -105,7 +105,7 @@ jobs:
     name: Windows 11 (x64)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check test hygiene
         run: |
           python scripts/check_test_hygiene.py
