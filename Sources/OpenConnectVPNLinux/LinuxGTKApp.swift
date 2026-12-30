@@ -63,6 +63,7 @@ public protocol LinuxGTKViewProtocol: AnyObject {
     func clearSecretEntries()
     func setSavedPasswordIndicators(vpn: Bool, certificate: Bool, unavailable: Bool)
     func setMinimizeOnConnect(_ enabled: Bool)
+    func confirmUpdate(_ message: String) async -> Bool
     func showRoutesDialog(title: String, body: String)
     func promptCredentials(_ request: CredentialPromptRequest) async -> CredentialPromptResponse?
     func closeCredentialPrompt()
@@ -72,6 +73,7 @@ public protocol LinuxGTKViewProtocol: AnyObject {
 }
 
 public extension LinuxGTKViewProtocol {
+    func confirmUpdate(_ message: String) async -> Bool { false }
     func setMinimizeOnConnect(_ enabled: Bool) {}
     func showRoutesDialog(title: String, body: String) {}
     func promptCredentials(_ request: CredentialPromptRequest) async -> CredentialPromptResponse? { nil }
@@ -196,7 +198,19 @@ public final class LiveLinuxGTKView: LinuxGTKViewProtocol {
         labels.chk_minimize_on_connect = c(45)
         labels.view_routes_btn = c(46)
         oc_gtk_apply_labels(gtkApp, &labels)
+        oc_gtk_set_update_label(gtkApp, L10n.tr("update.check"))
         oc_gtk_set_about(gtkApp, L10n.tr("menu.about"), AboutInformation.text(for: .ubuntu), L10n.tr("about.close"))
+    }
+
+    public func confirmUpdate(_ message: String) async -> Bool {
+        guard let gtkApp else { return false }
+        return await withCheckedContinuation { continuation in
+            let box = LinuxUpdateConfirmation(continuation)
+            oc_gtk_confirm_update(gtkApp, message, L10n.tr("update.install"), L10n.tr("btn.cancel"), { ctx, accepted in
+                guard let ctx else { return }
+                Unmanaged<LinuxUpdateConfirmation>.fromOpaque(ctx).takeRetainedValue().continuation.resume(returning: accepted != 0)
+            }, Unmanaged.passRetained(box).toOpaque())
+        }
     }
 
     public func setStatus(title: String, subtitle: String, isConnected: Bool, isBusy: Bool) {
@@ -412,6 +426,7 @@ public final class LiveLinuxGTKView: LinuxGTKViewProtocol {
 /// and `LinuxAutostartManager` with safe eventfd<->GLib MainActor integration.
 @MainActor
 public final class LinuxGTKApp {
+    private let updateFlow = ReleaseUpdateFlow()
     public let store: ProfileStore
     public let vpn: VPNController
     public let autostart: LinuxAutostartManager
@@ -572,6 +587,7 @@ public final class LinuxGTKApp {
 
         var cbs = oc_gtk_callbacks()
         cbs.ctx = Unmanaged.passUnretained(self).toOpaque()
+        cbs.on_check_updates = { raw in LinuxGTKApp.onGLibMain(raw) { app in Task { await app.checkForUpdates(manual: true) } } }
         cbs.on_ready = { raw in LinuxGTKApp.onGLibMain(raw) { $0.handleReady() } }
         cbs.on_connect = { raw in LinuxGTKApp.onGLibMain(raw) { $0.handleConnect() } }
         cbs.on_connect_onetime = { raw in LinuxGTKApp.onGLibMain(raw) { $0.handleOneTimeConnect() } }
@@ -648,6 +664,39 @@ public final class LinuxGTKApp {
         loadProfilesUI()
         renderState()
         vpn.performAutoConnectIfNeeded(store: store)
+        if view is LiveLinuxGTKView {
+            Task { await checkForUpdates(manual: false) }
+        }
+    }
+
+    private func readyForUpdate() async -> Bool {
+        guard store.selectedProfile == draftProfile,
+              case .success = syncDraftFromEntries(),
+              store.selectedProfile == draftProfile,
+              view.readField("vpn_password").isEmpty,
+              view.readField("cert_password").isEmpty,
+              view.readField("otp").isEmpty else { return false }
+        return await vpn.isReadyForUpdate()
+    }
+
+    private func checkForUpdates(manual: Bool) async {
+        await updateFlow.check(manual: manual, ready: { await self.readyForUpdate() },
+            confirm: { await self.view.confirmUpdate($0) },
+            install: { file, _ in
+                guard self.vpn.beginUpdateInstallation() else { throw ReleaseUpdateError.installationFailed }
+                defer { self.vpn.endUpdateInstallation() }
+                let success = try await Task.detached {
+                    let installer = Process()
+                    installer.executableURL = URL(fileURLWithPath: "/usr/bin/pkexec")
+                    installer.arguments = ["/usr/bin/apt-get", "-y", "install", file.path]
+                    try installer.run()
+                    installer.waitUntilExit()
+                    return installer.terminationStatus == 0
+                }.value
+                guard success else { throw ReleaseUpdateError.installationFailed }
+                try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+                self.view.closeWindowNow()
+            }, report: { self.setBanner($0, isError: $1) })
     }
 
     /// LNX-04: Resets transient secrets, OTP, loaded-context markers, and backup consent immediately
@@ -1086,6 +1135,11 @@ private final class LinuxCredCallbackBox: @unchecked Sendable {
         self.mode = mode
         self.cont = cont
     }
+}
+
+private final class LinuxUpdateConfirmation {
+    let continuation: CheckedContinuation<Bool, Never>
+    init(_ continuation: CheckedContinuation<Bool, Never>) { self.continuation = continuation }
 }
 
 private func linuxCredDoneCallback(_ rawCtx: UnsafeMutableRawPointer?, _ resPtr: UnsafePointer<oc_gtk_credential_prompt_result>?) {

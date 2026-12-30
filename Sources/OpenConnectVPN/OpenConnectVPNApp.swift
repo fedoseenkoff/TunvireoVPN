@@ -6,6 +6,20 @@ import OpenConnectCore
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static weak var vpnController: VPNController?
     static weak var profileStore: ProfileStore?
+    private static var updateLaunchHandled = false
+
+    static func prepareStartup(vpn: VPNController, store: ProfileStore) {
+        if UserDefaults.standard.string(forKey: "update.registerHelperVersion") == AboutInformation.appVersion {
+            if !updateLaunchHandled {
+                updateLaunchHandled = true
+                UserDefaults.standard.removeObject(forKey: "update.registerHelperVersion")
+                vpn.setHelperDaemonEnabled(true)
+            }
+        } else if !updateLaunchHandled {
+            vpn.performAutoConnectIfNeeded(store: store)
+        }
+    }
+
     private var windowObservers: [NSObjectProtocol] = []
     private var isAwaitingTerminationReply = false
 
@@ -41,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // LSUIElement login launch opens only MenuBarExtra without main Window — trigger auto-connect here.
         if let vpn = AppDelegate.vpnController, let store = AppDelegate.profileStore {
-            vpn.performAutoConnectIfNeeded(store: store)
+            AppDelegate.prepareStartup(vpn: vpn, store: store)
         }
     }
 
@@ -172,7 +186,7 @@ struct OpenConnectVPNApp: App {
                 .task {
                     AppDelegate.profileStore = store
                     AppDelegate.vpnController = vpn
-                    vpn.performAutoConnectIfNeeded(store: store)
+                    AppDelegate.prepareStartup(vpn: vpn, store: store)
                 }
         }
         .defaultSize(width: 560, height: 440)

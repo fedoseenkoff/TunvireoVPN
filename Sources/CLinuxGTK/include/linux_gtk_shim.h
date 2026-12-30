@@ -103,6 +103,7 @@ typedef struct oc_gtk_labels {
 typedef struct oc_gtk_callbacks {
     void *ctx;
     oc_gtk_action_cb on_ready;
+    oc_gtk_action_cb on_check_updates;
     oc_gtk_action_cb on_connect;
     oc_gtk_action_cb on_connect_onetime;
     oc_gtk_action_cb on_disconnect;
@@ -148,6 +149,9 @@ void oc_gtk_test_loop_quit(void);
 
 /* UI update setters (must be called on GLib main thread). Safe no-ops after window destroy. */
 void oc_gtk_apply_labels(oc_gtk_app *app, const oc_gtk_labels *labels);
+void oc_gtk_set_update_label(oc_gtk_app *app, const char *label);
+void oc_gtk_confirm_update(oc_gtk_app *app, const char *message, const char *install_label,
+                           const char *cancel_label, oc_gtk_bool_cb callback, void *ctx);
 void oc_gtk_set_about(oc_gtk_app *app, const char *title, const char *body, const char *close_label);
 void oc_gtk_show_routes_window(oc_gtk_app *app, const char *title, const char *body, const char *close_label);
 void oc_gtk_set_minimize_on_connect(oc_gtk_app *app, int enabled);

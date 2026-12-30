@@ -332,8 +332,8 @@
 "win.diag.header" = "Dienst- und Netzwerkdiagnose";
 "win.routing.serverPriority" = "Server-Netzwerke werden über Tunvireo VPN geroutet. Andere Ziele behalten ihre bisherigen Routen. Routen werden nach dem Verbinden überprüft.";
 "win.routing.priorityConflict" = "Tunvireo VPN konnte den Netzwerkpfad für %@ nicht bestätigen. Beheben Sie den Routenkonflikt und versuchen Sie es erneut.";
-"win.error.helperNotInstalled" = "TunvireoVPNService ist nicht installiert. Führen Sie TunvireoVPN-1.0.0-x64.msi aus, um den Dienst zu installieren, und starten Sie die App über das Startmenü.";
-"win.error.helperStopped" = "TunvireoVPNService ist gestoppt. Starten Sie ihn in services.msc oder installieren Sie TunvireoVPN-1.0.0-x64.msi erneut.";
+"win.error.helperNotInstalled" = "TunvireoVPNService ist nicht installiert. Führen Sie TunvireoVPN-1.0.1-x64.msi aus, um den Dienst zu installieren, und starten Sie die App über das Startmenü.";
+"win.error.helperStopped" = "TunvireoVPNService ist gestoppt. Starten Sie ihn in services.msc oder installieren Sie TunvireoVPN-1.0.1-x64.msi erneut.";
 "win.error.helperUnavailable" = "TunvireoVPNService ist nicht verfügbar (%@).";
 "cert.source.label" = "Quelle des Clientzertifikats";
 "cert.source.none" = "Kein Clientzertifikat";
@@ -431,3 +431,14 @@
 "cert.keychain.error.signFailed" = "Signierung im Schlüsselbund fehlgeschlagen (OSStatus %ld).";
 "cert.keychain.error.signTimeout" = "Zeitüberschreitung beim Warten auf die Schlüsselbund-Signatur.";
 "cert.keychain.error.invalidSignature" = "Der Schlüsselbund hat eine ungültige Signatur zurückgegeben.";
+"update.check" = "Nach Updates suchen";
+"update.current" = "Die aktuelle Version ist installiert.";
+"update.defer" = "Version %@ ist verfügbar. Trennen Sie das VPN und speichern Sie Änderungen vor der Installation.";
+"update.confirm" = "Version %@ ist verfügbar. Jetzt herunterladen und installieren? Die App wird geschlossen. Das Installationsprogramm kann Administratorrechte anfordern.";
+"update.downloading" = "Version %@ wird heruntergeladen…";
+"update.error" = "Update fehlgeschlagen: %@";
+"update.invalidRelease" = "Ungültige Release- oder Installationsdaten.";
+"update.invalidDownload" = "Download des Installationsprogramms unvollständig.";
+"update.checksumMismatch" = "Prüfsumme des Installationsprogramms stimmt nicht überein.";
+"update.installFailed" = "Das Update konnte nicht installiert werden.";
+"update.install" = "Update installieren";

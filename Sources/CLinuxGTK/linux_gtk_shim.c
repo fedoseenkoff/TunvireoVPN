@@ -104,6 +104,7 @@ struct oc_gtk_app {
     GtkWidget *cred_window;
     GtkWidget *tray_btn;
     GtkWidget *about_btn;
+    GtkWidget *update_btn;
     GtkWidget *about_window;
     GtkWidget *about_text;
     GtkWidget *about_close_btn;
@@ -618,6 +619,10 @@ static void on_activate(GtkApplication *gtk_app, gpointer data) {
     app->about_btn = gtk_button_new_with_label(app->about_title ? app->about_title : "About Tunvireo VPN");
     g_signal_connect(app->about_btn, "clicked", G_CALLBACK(on_about_clicked), app);
     gtk_box_append(GTK_BOX(action_bar), app->about_btn);
+    app->update_btn = gtk_button_new_with_label("Check for updates");
+    wire_button(app->update_btn, app->cbs.on_check_updates, app->cbs.ctx);
+    gtk_box_append(GTK_BOX(action_bar), app->update_btn);
+
     gtk_box_append(GTK_BOX(action_bar), app->tray_btn);
     gtk_box_append(GTK_BOX(root), action_bar);
 
@@ -825,6 +830,38 @@ static void set_chk(GtkWidget *w, const char *val) {
 }
 static void set_exp(GtkWidget *w, const char *val) {
     if (w && val) gtk_expander_set_label(GTK_EXPANDER(w), val);
+}
+
+void oc_gtk_set_update_label(oc_gtk_app *app, const char *label) {
+    if (app) set_btn(app->update_btn, label);
+}
+
+typedef struct {
+    oc_gtk_bool_cb callback;
+    void *ctx;
+} update_confirmation;
+
+static void on_update_response(GtkDialog *dialog, int response, gpointer data) {
+    update_confirmation *confirmation = data;
+    oc_gtk_bool_cb callback = confirmation->callback;
+    void *ctx = confirmation->ctx;
+    gtk_window_destroy(GTK_WINDOW(dialog));
+    callback(ctx, response == GTK_RESPONSE_ACCEPT);
+}
+
+void oc_gtk_confirm_update(oc_gtk_app *app, const char *message, const char *install_label,
+                           const char *cancel_label, oc_gtk_bool_cb callback, void *ctx) {
+    if (!app || !app->window_alive) { callback(ctx, 0); return; }
+    GtkWidget *dialog = gtk_message_dialog_new(GTK_WINDOW(app->window), GTK_DIALOG_MODAL,
+        GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE, "%s", message);
+    gtk_dialog_add_button(GTK_DIALOG(dialog), cancel_label, GTK_RESPONSE_CANCEL);
+    gtk_dialog_add_button(GTK_DIALOG(dialog), install_label, GTK_RESPONSE_ACCEPT);
+    update_confirmation *confirmation = g_new0(update_confirmation, 1);
+    confirmation->callback = callback;
+    confirmation->ctx = ctx;
+    g_signal_connect_data(dialog, "response", G_CALLBACK(on_update_response), confirmation,
+                          (GClosureNotify)g_free, 0);
+    gtk_window_present(GTK_WINDOW(dialog));
 }
 
 void oc_gtk_set_about(oc_gtk_app *app, const char *title, const char *body, const char *close_label) {

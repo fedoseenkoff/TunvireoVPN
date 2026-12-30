@@ -67,6 +67,7 @@
 #define ID_MENU_LANG_RU        3011
 #define ID_MENU_LANG_EN        3012
 #define ID_MENU_ABOUT          3013
+#define ID_MENU_UPDATE         3019
 #define ID_MENU_LANG_ZH        3014
 #define ID_MENU_LANG_TR        3015
 #define ID_MENU_LANG_DE        3016
@@ -267,7 +268,7 @@ struct oc_win_ui_app {
     wchar_t lbl_tray_show[128], lbl_tray_connect[128], lbl_tray_disc[128], lbl_tray_quit[128], lbl_tray_profiles[64];
     wchar_t tip_show_pw[128], tip_hide_pw[128], tip_pick_cert[128], tip_more[128];
     HWND about_hwnd;
-    wchar_t about_title[128], about_close[64];
+    wchar_t about_title[128], about_close[64], update_label[128];
     wchar_t *about_body;
     HWND text_dlg_hwnd;
     wchar_t text_dlg_title[128], text_dlg_copy[64], text_dlg_close[64];
@@ -799,6 +800,7 @@ static void ui_show_tray_menu(oc_win_ui_app *app) {
     AppendMenuW(menu, MF_STRING, ID_TRAY_ROUTES, app->lbl_routes[0] ? app->lbl_routes : L"VPN routes");
     AppendMenuW(menu, MF_STRING, ID_TRAY_SHOW, app->lbl_tray_show[0] ? app->lbl_tray_show : L"Show");
     AppendMenuW(menu, MF_STRING, ID_MENU_ABOUT, app->about_title[0] ? app->about_title : L"About Tunvireo VPN");
+    AppendMenuW(menu, MF_STRING, ID_MENU_UPDATE, app->update_label[0] ? app->update_label : L"Check for updates");
     AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
     AppendMenuW(menu, MF_STRING, ID_TRAY_QUIT, app->lbl_tray_quit[0] ? app->lbl_tray_quit : L"Quit");
 
@@ -846,6 +848,7 @@ static void ui_show_more_menu(oc_win_ui_app *app) {
 
     AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
     AppendMenuW(menu, MF_STRING, ID_MENU_ABOUT, app->about_title[0] ? app->about_title : L"About Tunvireo VPN");
+    AppendMenuW(menu, MF_STRING, ID_MENU_UPDATE, app->update_label[0] ? app->update_label : L"Check for updates");
     RECT rc;
     GetWindowRect(app->btn_more, &rc);
     TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_TOPALIGN, rc.left, rc.bottom + 2, 0, app->hwnd, NULL);
@@ -1987,6 +1990,7 @@ static LRESULT CALLBACK oc_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 case ID_TRAY_ROUTES: app->cb(app->ctx, OC_WIN_UI_EVT_SHOW_ROUTES, 0, NULL); return 0;
                 case ID_TRAY_QUIT: app->cb(app->ctx, OC_WIN_UI_EVT_QUIT_REQUEST, 0, NULL); return 0;
                 case ID_MENU_ABOUT: ui_show_about(app); return 0;
+                case ID_MENU_UPDATE: app->cb(app->ctx, OC_WIN_UI_EVT_CHECK_UPDATES, 0, NULL); return 0;
                 case ID_MENU_IMPORT: app->cb(app->ctx, OC_WIN_UI_EVT_IMPORT_PROFILES, 0, NULL); return 0;
                 case ID_MENU_EXPORT: app->cb(app->ctx, OC_WIN_UI_EVT_EXPORT_PROFILES, 0, NULL); return 0;
                 case ID_MENU_DELETE: app->cb(app->ctx, OC_WIN_UI_EVT_DELETE_PROFILE, 0, NULL); return 0;
@@ -2563,6 +2567,18 @@ void oc_win_ui_apply_labels(oc_win_ui_app *app, const oc_win_ui_labels *l) {
     set_tooltip_text(app, app->btn_eye_pass, app->show_pass ? app->tip_hide_pw : app->tip_show_pw);
     set_tooltip_text(app, app->btn_eye_cert, app->show_cert_pass ? app->tip_hide_pw : app->tip_show_pw);
     relayout(app);
+}
+
+void oc_win_ui_set_update_label(oc_win_ui_app *app, const char *label) {
+    if (app) copy_u8_w(app->update_label, _countof(app->update_label), label);
+}
+
+int oc_win_ui_launch_installer(const char *path_utf8) {
+    wchar_t *path = ui_u8_to_w(path_utf8);
+    if (!path) return 0;
+    HINSTANCE result = ShellExecuteW(NULL, L"open", path, NULL, NULL, SW_SHOWNORMAL);
+    free(path);
+    return (INT_PTR)result > 32;
 }
 
 void oc_win_ui_set_about(oc_win_ui_app *app, const char *title, const char *body, const char *close_label) {

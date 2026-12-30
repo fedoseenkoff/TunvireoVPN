@@ -332,8 +332,8 @@
 "win.diag.header" = "Диагностика службы и сети";
 "win.routing.serverPriority" = "Сети сервера направляются через Tunvireo VPN. Остальные назначения сохраняют прежние маршруты. Проверка выполняется после подключения.";
 "win.routing.priorityConflict" = "Не удалось подтвердить маршрут Tunvireo VPN для %@. Устраните конфликт маршрутов и повторите подключение.";
-"win.error.helperNotInstalled" = "Служба TunvireoVPNService не установлена. Установите приложение через TunvireoVPN-1.0.0-x64.msi и запустите его из меню «Пуск».";
-"win.error.helperStopped" = "Служба TunvireoVPNService остановлена. Запустите её в services.msc или переустановите TunvireoVPN-1.0.0-x64.msi.";
+"win.error.helperNotInstalled" = "Служба TunvireoVPNService не установлена. Установите приложение через TunvireoVPN-1.0.1-x64.msi и запустите его из меню «Пуск».";
+"win.error.helperStopped" = "Служба TunvireoVPNService остановлена. Запустите её в services.msc или переустановите TunvireoVPN-1.0.1-x64.msi.";
 "win.error.helperUnavailable" = "Служба TunvireoVPNService недоступна (%@).";
 "cert.source.label" = "Источник клиентского сертификата";
 "cert.source.none" = "Без клиентского сертификата";
@@ -431,3 +431,14 @@
 "cert.keychain.error.signFailed" = "Не удалось выполнить подпись через Связку ключей (OSStatus %ld).";
 "cert.keychain.error.signTimeout" = "Превышено время ожидания подписи в Связке ключей.";
 "cert.keychain.error.invalidSignature" = "Связка ключей вернула некорректную подпись.";
+"update.check" = "Проверить обновления";
+"update.current" = "Установлена последняя версия.";
+"update.defer" = "Доступна версия %@. Отключите VPN и сохраните изменения перед установкой.";
+"update.confirm" = "Доступна версия %@. Скачать и установить сейчас? Приложение закроется, установщик может запросить права администратора.";
+"update.downloading" = "Загрузка версии %@…";
+"update.error" = "Ошибка обновления: %@";
+"update.invalidRelease" = "Некорректные данные релиза или установщика.";
+"update.invalidDownload" = "Загрузка установщика не завершена.";
+"update.checksumMismatch" = "Контрольная сумма установщика не совпадает.";
+"update.installFailed" = "Не удалось установить обновление.";
+"update.install" = "Установить обновление";

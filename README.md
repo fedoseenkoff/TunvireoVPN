@@ -49,7 +49,7 @@ swift test -Xswiftc -strict-concurrency=complete
 bash Packaging/linux/build_deb.sh
 ```
 
-Install the generated DEB only on a test system using `sudo apt install ./build/tunvireo-vpn_1.0.0_amd64.deb` (adjust for the actual version and architecture). The package installs a systemd/D-Bus helper.
+Install the generated DEB only on a test system using `sudo apt install ./build/tunvireo-vpn_1.0.1_amd64.deb` (adjust for the actual version and architecture). The package installs a systemd/D-Bus helper.
 
 ### macOS (Apple Silicon)
 
@@ -70,7 +70,7 @@ Release macOS builds (`TunvireoVPN-<version>-arm64.dmg`) are signed with an **ad
 1. Download `TunvireoVPN-<version>-arm64.dmg` (and optionally `SHA256SUMS.txt`) from GitHub Releases. Verify the checksum if desired:
 
    ```sh
-   shasum -a 256 TunvireoVPN-1.0.0-arm64.dmg
+   shasum -a 256 TunvireoVPN-1.0.1-arm64.dmg
    ```
 
 2. Open the `.dmg` and drag **TunvireoVPN.app** into **Applications** (`/Applications`).
@@ -97,6 +97,14 @@ Release macOS builds (`TunvireoVPN-<version>-arm64.dmg`) are signed with an **ad
      /Library/TunvireoVPN/bin/vpnc-script
    ```
 
+**Updating an ad-hoc build:** Disconnect the VPN and disable the privileged
+service in the old app before replacing the bundle. Each new helper CDHash
+has a distinct launchd job label, so macOS can request approval for the new
+binary. Register the helper in the replacement app and approve its
+background item. The Mach service name stays the same. If an earlier
+Team ID-signed registration remains, disable that registration using the
+old app first.
+
 > **Trust note:** In ad-hoc builds, mutual XPC verification between the GUI app and the privileged helper pins each peer by bundle identifier and sibling binary `cdhash` inside the same `.app` bundle. Builds signed with a Developer ID / Apple Development certificate (`SIGN_IDENTITY=...`) enforce mutual Apple Team ID verification instead.
 
 ## Connect
@@ -112,6 +120,19 @@ Create a profile with a gateway, protocol, authentication details and certificat
 - **Interactive authentication** — missing passwords and server auth challenges (including OTP and supported domain password-change forms) open a dedicated modal dialog.
 
 Windows has additional route priority and filtering support for coexistence with a second VPN. Live cross-platform coexistence, live AD password-change gateways, and crash recovery are pending verification. Use the routes and conflict diagnostics before connecting to overlapping networks.
+
+## Updates
+
+The desktop clients check stable GitHub Releases automatically at startup.
+Use **Check for updates** in system settings on macOS, the main toolbar on
+Ubuntu or the profile/tray menu on Windows to check again. Save profile edits
+and disconnect the VPN before installing. The exact platform installer is
+downloaded over HTTPS and checked against its GitHub SHA-256 asset digest.
+Installation requires confirmation. macOS replaces the app bundle, retains
+the previous bundle as a backup and registers the updated helper on launch;
+Ubuntu invokes the system package manager with administrator approval,
+and Windows launches the MSI installer. The Ubuntu and Windows installers
+may require the application to be opened again when installation completes.
 
 ## Development
 

@@ -226,6 +226,7 @@ public final class LiveWindowsAppView: WindowsAppViewProtocol {
             lbl[keyPath: kp] = UnsafePointer(ptr)
         }
         oc_win_ui_apply_labels(uiApp, &lbl)
+        oc_win_ui_set_update_label(uiApp, L10n.tr("update.check"))
         oc_win_ui_set_about(uiApp, L10n.tr("menu.about"),
             AboutInformation.text(for: .windows).replacingOccurrences(of: "\n", with: "\r\n"),
             L10n.tr("about.close"))
@@ -611,6 +612,7 @@ private enum BannerActionMode: Equatable {
 
 @MainActor
 public final class WindowsApp {
+    private let updateFlow = ReleaseUpdateFlow()
     public let store: ProfileStore
     public let vpn: VPNController
     public let localization: LocalizationStore
@@ -769,6 +771,11 @@ public final class WindowsApp {
             }
             renderState()
             vpn.performAutoConnectIfNeeded(store: store)
+            if view is LiveWindowsAppView {
+                Task { await checkForUpdates(manual: false) }
+            }
+        case OC_WIN_UI_EVT_CHECK_UPDATES:
+            Task { await checkForUpdates(manual: true) }
         case OC_WIN_UI_EVT_PRIMARY_ACTION:
             handlePrimaryAction()
         case OC_WIN_UI_EVT_CONNECT:
@@ -1311,6 +1318,26 @@ public final class WindowsApp {
         case .system: idx = 0
         }
         view.setLanguageSelection(index: idx)
+    }
+
+    private func readyForUpdate() async -> Bool {
+        guard !isDirty, view.readField("vpn_password").isEmpty,
+              view.readField("cert_password").isEmpty, view.readField("otp").isEmpty else { return false }
+        return await vpn.isReadyForUpdate() && !isDirty
+    }
+
+    private func checkForUpdates(manual: Bool) async {
+        await updateFlow.check(manual: manual, ready: { await self.readyForUpdate() },
+            confirm: { message in
+                self.view.confirm(title: L10n.tr("update.check"), body: message, includeCancel: false) == .yes
+            }, install: { file, _ in
+                guard self.vpn.beginUpdateInstallation() else { throw ReleaseUpdateError.installationFailed }
+                guard file.path.withCString({ oc_win_ui_launch_installer($0) }) != 0 else {
+                    self.vpn.endUpdateInstallation()
+                    throw ReleaseUpdateError.installationFailed
+                }
+                self.view.closeNow()
+            }, report: { self.setBanner($0, severity: $1 ? .error : .info) })
     }
 
     private func handleQuit() {

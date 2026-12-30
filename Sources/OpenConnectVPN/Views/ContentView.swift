@@ -10,6 +10,8 @@ struct ContentView: View {
     @ObservedObject var localization: LocalizationStore
     @ObservedObject private var logBuffer: LogBuffer
 
+    @State private var updateFlow = ReleaseUpdateFlow()
+    @State private var didCheckUpdates = false
     @State private var draftProfile = VPNProfile.emptyDefault()
     @State private var originalProfileSnapshot = VPNProfile.emptyDefault()
     @State private var loadedCredentialContext: String = ""
@@ -98,6 +100,10 @@ struct ContentView: View {
             NSApp.setActivationPolicy(.regular)
             vpn.refreshSystemStatuses()
             loadSelectedProfile()
+            if !didCheckUpdates {
+                didCheckUpdates = true
+                Task { await checkForUpdates(manual: false) }
+            }
         }
         .onChange(of: store.selectedProfileID) { oldValue, newValue in
             guard !suppressSelectionHandler else {
@@ -863,6 +869,10 @@ struct ContentView: View {
                     }
                     .formStyle(.columns)
 
+                    Button(L10n.tr("update.check")) {
+                        Task { await checkForUpdates(manual: true) }
+                    }
+
                     Divider()
 
                     LabeledContent {
@@ -875,6 +885,11 @@ struct ContentView: View {
                             .foregroundStyle(vpn.helperDaemonStatus == .enabled ? Color.green : Color.secondary)
 
                             Spacer()
+
+                            Button(L10n.tr("btn.check")) {
+                                Task { await vpn.checkHelperHealth() }
+                            }
+                            .controlSize(.small)
 
                             if vpn.helperDaemonStatus == .enabled {
                                 Button(L10n.tr("btn.disable")) {
@@ -1085,6 +1100,55 @@ struct ContentView: View {
             customRoutingValidationError = err.displayMessage
             return false
         }
+    }
+
+    @MainActor
+    private func checkForUpdates(manual: Bool) async {
+        await updateFlow.check(manual: manual, ready: {
+            guard !hasUnsavedChanges else { return false }
+            return await vpn.isReadyForUpdate() && !hasUnsavedChanges
+        }, confirm: { message in
+            let alert = NSAlert()
+            alert.messageText = L10n.tr("update.check")
+            alert.informativeText = message
+            alert.addButton(withTitle: L10n.tr("update.install"))
+            alert.addButton(withTitle: L10n.tr("btn.cancel"))
+            return alert.runModal() == .alertFirstButtonReturn
+        }, install: { file, update in
+            guard vpn.beginUpdateInstallation() else { throw ReleaseUpdateError.installationFailed }
+            let destination = Bundle.main.bundleURL
+            let team = XPCTrustRequirements.currentProcessTeamID()
+            var staging: URL?
+            do {
+                staging = try await Task.detached {
+                    try MacReleaseInstaller.prepare(package: file, version: update.version, destination: destination, teamID: team)
+                }.value
+                guard !hasUnsavedChanges, await vpn.isReadyForUpdate(), let staging else {
+                    throw ReleaseUpdateError.installationFailed
+                }
+                let helperEnabled = vpn.helperDaemonStatus == .enabled
+                if helperEnabled {
+                    vpn.setHelperDaemonEnabled(false)
+                    guard vpn.helperDaemonStatus == .notRegistered else { throw ReleaseUpdateError.installationFailed }
+                    UserDefaults.standard.set(update.version, forKey: "update.registerHelperVersion")
+                }
+                do {
+                    try MacReleaseInstaller.launchReplacement(staging: staging, destination: destination)
+                } catch {
+                    if helperEnabled { vpn.setHelperDaemonEnabled(true) }
+                    UserDefaults.standard.removeObject(forKey: "update.registerHelperVersion")
+                    throw error
+                }
+                try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+                NSApp.terminate(nil)
+            } catch {
+                if let staging { try? FileManager.default.removeItem(at: staging) }
+                vpn.endUpdateInstallation()
+                throw error
+            }
+        }, report: { message, error in
+            statusBanner = (message, error)
+        })
     }
 
     private func performConnectOrReconnect(reconnect: Bool) {

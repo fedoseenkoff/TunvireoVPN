@@ -202,7 +202,7 @@ Section: net
 Priority: optional
 Architecture: ${ARCH}
 Maintainer: fedoseenkoff <noreply@example.test>
-Depends: libc6, libopenconnect5, libgtk-4-1, libglib2.0-0t64 | libglib2.0-0, libsecret-1-0, libpolkit-gobject-1-0, iproute2, systemd-resolved, policykit-1 | polkitd, vpnc-scripts
+Depends: libc6, libopenconnect5, libgtk-4-1, libglib2.0-0t64 | libglib2.0-0, libsecret-1-0, libpolkit-gobject-1-0, iproute2, systemd-resolved, policykit-1 | polkitd, pkexec, vpnc-scripts
 Description: Tunvireo VPN — Secure Access. Flexible Routing.
  Tunvireo VPN client based on libopenconnect with coexistence split routing,
  systemd-resolved Split DNS, polkit-authorized D-Bus privileged helper, and Secret Service storage.

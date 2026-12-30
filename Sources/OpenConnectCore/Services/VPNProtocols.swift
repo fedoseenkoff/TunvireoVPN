@@ -2568,6 +2568,11 @@ public final class SystemLoginItemService: LoginItemServiceProtocol, @unchecked 
             }
             return .success(Self.map(daemon.status))
         } catch {
+            // SMAppService may return an authorization error while the new job is
+            // awaiting approval in System Settings. Surface the actionable status.
+            if enabled && daemon.status == .requiresApproval {
+                return .success(.requiresApproval)
+            }
             return .failure(.helperUnavailable(error.localizedDescription))
         }
     }

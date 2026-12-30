@@ -9,6 +9,7 @@ final class FakeSessionClient: VPNSessionClient, @unchecked Sendable {
     var activeSessionResults: [Result<SessionStatusSnapshot?, VPNError>] = []
     var activeSessionCallCount = 0
     var startDelayNs: UInt64 = 0
+    var healthCallCount = 0
     var startCallCount = 0
     var stopCallCount = 0
     var stoppedSessionIDs: [UUID] = []
@@ -64,6 +65,7 @@ final class FakeSessionClient: VPNSessionClient, @unchecked Sendable {
     }
 
     func healthCheck() async -> Result<String, VPNError> {
+        healthCallCount += 1
         return .success("OK")
     }
 }
@@ -163,6 +165,18 @@ final class VPNControllerStateTests: XCTestCase {
         protocolName: "anyconnect",
         username: "testuser"
     )
+
+    func testHelperHealthCheckDoesNotStartVPNSession() async {
+        let client = FakeSessionClient()
+        let (ctrl, defaults, suite) = makeController(client: client)
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        await ctrl.checkHelperHealth()
+        XCTAssertEqual(client.healthCallCount, 1)
+        XCTAssertEqual(client.startCallCount, 0)
+        XCTAssertEqual(client.stopCallCount, 0)
+        XCTAssertTrue(ctrl.logBuffer.text.contains("OK"))
+    }
 
     func testBlocksConnectWhenHelperDaemonDisabled() async {
         let login = FakeLoginItemService()

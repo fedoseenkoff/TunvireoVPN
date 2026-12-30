@@ -332,8 +332,8 @@
 "win.diag.header" = "服务与网络诊断";
 "win.routing.serverPriority" = "服务器网络通过 Tunvireo VPN 路由，其余目的地保持原有路由。连接后将验证路由。";
 "win.routing.priorityConflict" = "Tunvireo VPN 无法确认通往 %@ 的路由。请解决路由冲突后重试。";
-"win.error.helperNotInstalled" = "未安装 TunvireoVPNService。请运行 TunvireoVPN-1.0.0-x64.msi 安装服务，然后从“开始”菜单启动应用。";
-"win.error.helperStopped" = "TunvireoVPNService 已停止。请在 services.msc 中启动它，或重新安装 TunvireoVPN-1.0.0-x64.msi。";
+"win.error.helperNotInstalled" = "未安装 TunvireoVPNService。请运行 TunvireoVPN-1.0.1-x64.msi 安装服务，然后从“开始”菜单启动应用。";
+"win.error.helperStopped" = "TunvireoVPNService 已停止。请在 services.msc 中启动它，或重新安装 TunvireoVPN-1.0.1-x64.msi。";
 "win.error.helperUnavailable" = "TunvireoVPNService 不可用 (%@)。";
 "cert.source.label" = "客户端证书来源";
 "cert.source.none" = "不使用客户端证书";
@@ -431,3 +431,14 @@
 "cert.keychain.error.signFailed" = "钥匙串签名失败 (OSStatus %ld)。";
 "cert.keychain.error.signTimeout" = "等待钥匙串签名超时。";
 "cert.keychain.error.invalidSignature" = "钥匙串返回了无效签名。";
+"update.check" = "检查更新";
+"update.current" = "当前已是最新版本。";
+"update.defer" = "发现新版本 %@。请断开 VPN 并保存更改后再安装。";
+"update.confirm" = "发现新版本 %@。立即下载并安装吗？应用将关闭，系统安装程序可能需要管理员授权。";
+"update.downloading" = "正在下载版本 %@…";
+"update.error" = "更新失败：%@";
+"update.invalidRelease" = "发布版本或安装程序的数据无效。";
+"update.invalidDownload" = "安装程序下载不完整。";
+"update.checksumMismatch" = "安装程序校验和不匹配。";
+"update.installFailed" = "无法安装更新。";
+"update.install" = "安装更新";

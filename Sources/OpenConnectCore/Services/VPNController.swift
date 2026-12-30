@@ -206,6 +206,7 @@ public final class VPNController: ObservableObjectCompatible {
     private var pendingPollGeneration: UUID? = nil
     nonisolated(unsafe) private var monitorTimer: Timer?
     private var didRunAutoConnect: Bool = false
+    public private(set) var updateInstallationInProgress = false
 
     public var credentialPrompter: (@MainActor (CredentialPromptRequest) async -> CredentialPromptResponse?)?
     public var passwordSaver: (@MainActor (UUID, String) -> Result<Void, VPNError>)?
@@ -308,6 +309,38 @@ public final class VPNController: ObservableObjectCompatible {
         let probe = previousHelperProbeProvider()
         previousHelperStatus = probe
         isPreviousHelperActive = (probe == .active)
+    }
+
+    /// Confirm the service has no active session before an installer can replace it.
+    public func beginUpdateInstallation() -> Bool {
+        guard !updateInstallationInProgress, !state.isActiveOrPending,
+              activeSessionID == nil, !cleanupStatus.isUnconfirmed else { return false }
+        updateInstallationInProgress = true
+        return true
+    }
+
+    public func endUpdateInstallation() {
+        updateInstallationInProgress = false
+    }
+
+    public func isReadyForUpdate() async -> Bool {
+        guard !state.isActiveOrPending, activeSessionID == nil, !cleanupStatus.isUnconfirmed else { return false }
+        if loginItemService.helperDaemonStatus() == .notRegistered { return true }
+        let generation = activeGeneration
+        guard case .success(let snapshot) = await sessionClient.queryActiveSession(),
+              generation == activeGeneration, activeSessionID == nil,
+              !state.isActiveOrPending, !cleanupStatus.isUnconfirmed else { return false }
+        return snapshot?.phase.isActive != true && snapshot?.isRunning != true
+    }
+
+    public func checkHelperHealth() async {
+        refreshSystemStatuses()
+        switch await sessionClient.healthCheck() {
+        case .success(let message):
+            logBuffer.append(message)
+        case .failure(let error):
+            logBuffer.append(L10n.tr("log.helperCapCheckFailed", error.displayMessage))
+        }
     }
 
     public func setLoginItemEnabled(_ enabled: Bool) {
@@ -791,6 +824,7 @@ public final class VPNController: ObservableObjectCompatible {
         allowSavePassword: Bool = true,
         isAutomaticLaunch: Bool = false
     ) {
+        guard !updateInstallationInProgress else { return }
         if activeSessionID != nil || state.isUncertain {
             let err = VPNError.unknown("Сначала остановите или проверьте текущий сеанс VPN")
             logBuffer.append(err.displayMessage)

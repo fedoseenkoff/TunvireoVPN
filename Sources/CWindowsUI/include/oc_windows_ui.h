@@ -54,6 +54,7 @@ typedef void (*oc_win_ui_drain_fn)(void);
 #define OC_WIN_UI_EVT_TOGGLE_CERT_LM        39
 #define OC_WIN_UI_EVT_TOGGLE_MIN_ON_CONNECT 40
 #define OC_WIN_UI_EVT_SHOW_ROUTES           41
+#define OC_WIN_UI_EVT_CHECK_UPDATES         42
 
 /* Connection state constants for hero card & tray icon */
 #define OC_WIN_STATE_DISCONNECTED   0
@@ -217,6 +218,8 @@ int oc_win_ui_run(oc_win_ui_app *app);
 void oc_win_ui_post_drain(oc_win_ui_app *app);
 
 void oc_win_ui_apply_labels(oc_win_ui_app *app, const oc_win_ui_labels *labels);
+void oc_win_ui_set_update_label(oc_win_ui_app *app, const char *label);
+int oc_win_ui_launch_installer(const char *path_utf8);
 void oc_win_ui_set_about(oc_win_ui_app *app, const char *title, const char *body, const char *close_label);
 void oc_win_ui_set_state(
     oc_win_ui_app *app,

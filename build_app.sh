@@ -322,6 +322,15 @@ if [ "${SIGN_ID}" = "-" ]; then
         codesign --force --sign - "${dylib}"
     done
     codesign --force --sign - --identifier "com.fedoseenkoff.TunvireoVPN.helper" "${MACOS_DIR}/${HELPER_NAME}"
+    # BTM retains launch constraints for a registered label, including across
+    # unregister/register. Give each ad-hoc helper a label tied to its signed code.
+    # Keep the plist filename and MachServices endpoint stable for SMAppService/XPC.
+    HELPER_CDHASH="$(codesign -dv --verbose=4 "${MACOS_DIR}/${HELPER_NAME}" 2>&1 | sed -n 's/^CDHash=//p')"
+    if [[ ! "$HELPER_CDHASH" =~ ^[0-9a-f]{40}$ ]]; then
+        echo "Error: could not determine the ad-hoc helper CDHash." >&2
+        exit 1
+    fi
+    /usr/libexec/PlistBuddy -c "Set :Label com.fedoseenkoff.TunvireoVPN.helper.adhoc.${HELPER_CDHASH}" "${DAEMONS_DIR}/${HELPER_PLIST}"
     python3 scripts/package_licenses.py --stage "${CONTENTS_DIR}" --destination "${RESOURCES_DIR}/Legal" --platform macos
     codesign --force --sign - --identifier "com.fedoseenkoff.TunvireoVPN" "${BUNDLE_DIR}"
 else
