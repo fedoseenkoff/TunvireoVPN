@@ -6,8 +6,12 @@ Write-Host "=== Tunvireo VPN Windows x64 Toolchain Probe ==="
 Write-Host "OS: $([System.Environment]::OSVersion.VersionString)"
 Write-Host "Arch: $env:PROCESSOR_ARCHITECTURE"
 
-$sac = Get-ItemPropertyValue "HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy" -Name VerifiedAndReputablePolicyState -ErrorAction SilentlyContinue
-Write-Host "Smart App Control VerifiedAndReputablePolicyState: $sac"
+try {
+    $sac = Get-ItemPropertyValue "HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy" -Name VerifiedAndReputablePolicyState -ErrorAction Stop
+    Write-Host "Smart App Control VerifiedAndReputablePolicyState: $sac"
+} catch {
+    Write-Host "Smart App Control status unavailable: $($_.Exception.Message)"
+}
 
 $failed = 0
 
