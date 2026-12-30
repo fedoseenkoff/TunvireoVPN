@@ -8,8 +8,7 @@ Native desktop VPN client for connecting to Cisco AnyConnect and other OpenConne
 |---|---|---|
 | Windows 11 x64 | Local build and unit tests | File, Windows certificate store (experimental), or none |
 | Ubuntu 24.04 amd64 | Container build and unit tests | File or none |
-| Ubuntu 26.04 arm64 | Container build and tests | File or none |
-| Ubuntu 26.04 amd64 | Validation pending | File or none |
+| Ubuntu 24.04 arm64 | Container build and tests | File or none |
 | macOS 27.2+ Apple Silicon | Local build and unit tests (signed build pending) | File, macOS Keychain (external signing; live VPN pending), or none |
 
 ## Supported protocols
