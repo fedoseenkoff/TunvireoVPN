@@ -80,6 +80,7 @@ Windows has additional route priority and filtering support for coexistence with
 ## Development
 
 - [macOS testing guide](MACOS-TESTING.md)
+- [Automated releases and signing](docs/releasing.md)
 - [Contribution guide](CONTRIBUTING.md)
 - [Security reporting](SECURITY.md)
 - [Architecture (Windows)](docs/windows/architecture.md)
