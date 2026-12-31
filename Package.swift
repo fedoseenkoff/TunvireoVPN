@@ -10,7 +10,7 @@ let sourceEntries = try FileManager.default.contentsOfDirectory(
     atPath: repositoryRoot.appendingPathComponent("Sources").path
 )
 let coreExcludedPaths = rootEntries.filter { $0 != "VERSION" && $0 != "Sources" } +
-    sourceEntries.filter { $0 != "OpenConnectCore" }.map { "Sources/" + $0 }
+    sourceEntries.filter { $0 != "TunvireoVPNCore" }.map { "Sources/" + $0 }
 
 #if os(macOS)
 let packageDir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().path
@@ -61,8 +61,8 @@ let package = Package(
         .macOS("27.2")
     ],
     products: [
-        .library(name: "OpenConnectCore", targets: ["OpenConnectCore"]),
-        .library(name: "OpenConnectHelperLib", targets: ["OpenConnectHelperLib"]),
+        .library(name: "TunvireoVPNCore", targets: ["TunvireoVPNCore"]),
+        .library(name: "TunvireoVPNHelperLib", targets: ["TunvireoVPNHelperLib"]),
         .executable(name: "TunvireoVPNHelper", targets: ["TunvireoVPNHelper"]),
         .executable(name: "TunvireoVPN", targets: ["TunvireoVPN"])
     ],
@@ -79,11 +79,11 @@ let package = Package(
             ]
         ),
         .target(
-            name: "OpenConnectCore",
+            name: "TunvireoVPNCore",
             path: ".",
             exclude: coreExcludedPaths,
             resources: [
-                .process("Sources/OpenConnectCore/Resources"),
+                .process("Sources/TunvireoVPNCore/Resources"),
                 .copy("VERSION")
             ],
             linkerSettings: [
@@ -91,9 +91,9 @@ let package = Package(
             ]
         ),
         .target(
-            name: "OpenConnectHelperLib",
-            dependencies: ["OpenConnectCore", "COpenConnect"],
-            path: "Sources/OpenConnectHelperLib",
+            name: "TunvireoVPNHelperLib",
+            dependencies: ["TunvireoVPNCore", "COpenConnect"],
+            path: "Sources/TunvireoVPNHelperLib",
             linkerSettings: [
                 .linkedLibrary("bsm"),
                 .linkedFramework("Security")
@@ -101,18 +101,18 @@ let package = Package(
         ),
         .executableTarget(
             name: "TunvireoVPNHelper",
-            dependencies: ["OpenConnectCore", "OpenConnectHelperLib"],
-            path: "Sources/OpenConnectVPNHelper"
+            dependencies: ["TunvireoVPNCore", "TunvireoVPNHelperLib"],
+            path: "Sources/TunvireoVPNHelper"
         ),
         .executableTarget(
             name: "TunvireoVPN",
-            dependencies: ["OpenConnectCore"],
-            path: "Sources/OpenConnectVPN"
+            dependencies: ["TunvireoVPNCore"],
+            path: "Sources/TunvireoVPN"
         ),
         .testTarget(
-            name: "OpenConnectCoreTests",
-            dependencies: ["OpenConnectCore", "OpenConnectHelperLib", "COpenConnect"],
-            path: "Tests/OpenConnectCoreTests"
+            name: "TunvireoVPNCoreTests",
+            dependencies: ["TunvireoVPNCore", "TunvireoVPNHelperLib", "COpenConnect"],
+            path: "Tests/TunvireoVPNCoreTests"
         )
     ]
 )
@@ -121,8 +121,8 @@ let package = Package(
     name: "TunvireoVPN",
     defaultLocalization: "en",
     products: [
-        .library(name: "OpenConnectCore", targets: ["OpenConnectCore"]),
-        .library(name: "OpenConnectHelperLib", targets: ["OpenConnectHelperLib"]),
+        .library(name: "TunvireoVPNCore", targets: ["TunvireoVPNCore"]),
+        .library(name: "TunvireoVPNHelperLib", targets: ["TunvireoVPNHelperLib"]),
         .executable(name: "TunvireoVPNLinuxHelper", targets: ["TunvireoVPNLinuxHelper"]),
         .executable(name: "TunvireoVPNLinux", targets: ["TunvireoVPNLinux"])
     ],
@@ -202,49 +202,49 @@ let package = Package(
             ]
         ),
         .target(
-            name: "OpenConnectCore",
+            name: "TunvireoVPNCore",
             path: ".",
             exclude: coreExcludedPaths,
             resources: [
-                .process("Sources/OpenConnectCore/Resources"),
+                .process("Sources/TunvireoVPNCore/Resources"),
                 .copy("VERSION")
             ]
         ),
         .target(
-            name: "OpenConnectHelperLib",
-            dependencies: ["OpenConnectCore", "COpenConnect"],
-            path: "Sources/OpenConnectHelperLib",
+            name: "TunvireoVPNHelperLib",
+            dependencies: ["TunvireoVPNCore", "COpenConnect"],
+            path: "Sources/TunvireoVPNHelperLib",
             exclude: [
                 "XPCClientValidator.swift"
             ]
         ),
         .executableTarget(
             name: "TunvireoVPNLinuxHelper",
-            dependencies: ["OpenConnectCore", "OpenConnectHelperLib", "CLinuxDBus"],
-            path: "Sources/OpenConnectVPNLinuxHelper"
+            dependencies: ["TunvireoVPNCore", "TunvireoVPNHelperLib", "CLinuxDBus"],
+            path: "Sources/TunvireoVPNLinuxHelper"
         ),
         .target(
-            name: "OpenConnectLinuxAppLib",
-            dependencies: ["OpenConnectCore", "CLinuxDBus", "CLinuxSecret", "CLinuxGTK"],
-            path: "Sources/OpenConnectVPNLinux",
+            name: "TunvireoVPNLinuxAppLib",
+            dependencies: ["TunvireoVPNCore", "CLinuxDBus", "CLinuxSecret", "CLinuxGTK"],
+            path: "Sources/TunvireoVPNLinux",
             exclude: ["main.swift"]
         ),
         .executableTarget(
             name: "TunvireoVPNLinux",
-            dependencies: ["OpenConnectLinuxAppLib"],
-            path: "Sources/OpenConnectVPNLinux",
+            dependencies: ["TunvireoVPNLinuxAppLib"],
+            path: "Sources/TunvireoVPNLinux",
             exclude: ["LinuxDBusSessionClient.swift", "LinuxGTKApp.swift", "LinuxSecretServiceStore.swift"],
             sources: ["main.swift"]
         ),
         .testTarget(
-            name: "OpenConnectCoreTests",
-            dependencies: ["OpenConnectCore", "OpenConnectHelperLib", "COpenConnect"],
-            path: "Tests/OpenConnectCoreTests"
+            name: "TunvireoVPNCoreTests",
+            dependencies: ["TunvireoVPNCore", "TunvireoVPNHelperLib", "COpenConnect"],
+            path: "Tests/TunvireoVPNCoreTests"
         ),
         .testTarget(
-            name: "OpenConnectLinuxIntegrationTests",
-            dependencies: ["OpenConnectCore", "OpenConnectHelperLib", "OpenConnectLinuxAppLib", "CLinuxDBus", "CLinuxSecret", "CLinuxGTK"],
-            path: "Tests/OpenConnectLinuxIntegrationTests"
+            name: "TunvireoVPNLinuxIntegrationTests",
+            dependencies: ["TunvireoVPNCore", "TunvireoVPNHelperLib", "TunvireoVPNLinuxAppLib", "CLinuxDBus", "CLinuxSecret", "CLinuxGTK"],
+            path: "Tests/TunvireoVPNLinuxIntegrationTests"
         )
     ]
 )
@@ -262,10 +262,10 @@ let package = Package(
     name: "TunvireoVPN",
     defaultLocalization: "en",
     products: [
-        .library(name: "OpenConnectCore", targets: ["OpenConnectCore"]),
-        .library(name: "OpenConnectHelperLib", targets: ["OpenConnectHelperLib"]),
-        .library(name: "OpenConnectWindowsPlatform", targets: ["OpenConnectWindowsPlatform"]),
-        .library(name: "OpenConnectWindowsAppLib", targets: ["OpenConnectWindowsAppLib"]),
+        .library(name: "TunvireoVPNCore", targets: ["TunvireoVPNCore"]),
+        .library(name: "TunvireoVPNHelperLib", targets: ["TunvireoVPNHelperLib"]),
+        .library(name: "TunvireoVPNWindowsPlatform", targets: ["TunvireoVPNWindowsPlatform"]),
+        .library(name: "TunvireoVPNWindowsAppLib", targets: ["TunvireoVPNWindowsAppLib"]),
         .executable(name: "TunvireoVPNWindows", targets: ["TunvireoVPNWindows"]),
         .executable(name: "TunvireoVPNWindowsHelper", targets: ["TunvireoVPNWindowsHelper"])
     ],
@@ -333,37 +333,37 @@ let package = Package(
             ]
         ),
         .target(
-            name: "OpenConnectCore",
+            name: "TunvireoVPNCore",
             path: ".",
             exclude: coreExcludedPaths,
             resources: [
-                .process("Sources/OpenConnectCore/Resources"),
+                .process("Sources/TunvireoVPNCore/Resources"),
                 .copy("VERSION")
             ]
         ),
         .target(
-            name: "OpenConnectHelperLib",
-            dependencies: ["OpenConnectCore", "COpenConnect"],
-            path: "Sources/OpenConnectHelperLib",
+            name: "TunvireoVPNHelperLib",
+            dependencies: ["TunvireoVPNCore", "COpenConnect"],
+            path: "Sources/TunvireoVPNHelperLib",
             exclude: [
                 "LinuxHelperSessionCoordinator.swift",
                 "XPCClientValidator.swift"
             ]
         ),
         .target(
-            name: "OpenConnectWindowsPlatform",
-            dependencies: ["OpenConnectCore", "CWindowsPlatform"],
-            path: "Sources/OpenConnectWindowsPlatform"
+            name: "TunvireoVPNWindowsPlatform",
+            dependencies: ["TunvireoVPNCore", "CWindowsPlatform"],
+            path: "Sources/TunvireoVPNWindowsPlatform"
         ),
         .target(
-            name: "OpenConnectWindowsAppLib",
-            dependencies: ["OpenConnectCore", "OpenConnectWindowsPlatform", "CWindowsUI", "CWindowsPlatform"],
-            path: "Sources/OpenConnectWindowsAppLib"
+            name: "TunvireoVPNWindowsAppLib",
+            dependencies: ["TunvireoVPNCore", "TunvireoVPNWindowsPlatform", "CWindowsUI", "CWindowsPlatform"],
+            path: "Sources/TunvireoVPNWindowsAppLib"
         ),
         .executableTarget(
             name: "TunvireoVPNWindows",
-            dependencies: ["OpenConnectCore", "OpenConnectWindowsPlatform", "OpenConnectWindowsAppLib", "CWindowsPlatform", "CWindowsUI"],
-            path: "Sources/OpenConnectVPNWindows",
+            dependencies: ["TunvireoVPNCore", "TunvireoVPNWindowsPlatform", "TunvireoVPNWindowsAppLib", "CWindowsPlatform", "CWindowsUI"],
+            path: "Sources/TunvireoVPNWindows",
             linkerSettings: [
                 .unsafeFlags([
                     "-Xlinker", "/SUBSYSTEM:WINDOWS",
@@ -373,22 +373,22 @@ let package = Package(
             ]
         ),
         .target(
-            name: "OpenConnectWindowsHelperLib",
-            dependencies: ["OpenConnectCore", "OpenConnectHelperLib", "OpenConnectWindowsPlatform", "CWindowsPlatform", "COpenConnect"],
-            path: "Sources/OpenConnectVPNWindowsHelper",
+            name: "TunvireoVPNWindowsHelperLib",
+            dependencies: ["TunvireoVPNCore", "TunvireoVPNHelperLib", "TunvireoVPNWindowsPlatform", "CWindowsPlatform", "COpenConnect"],
+            path: "Sources/TunvireoVPNWindowsHelper",
             exclude: ["main.swift"]
         ),
         .executableTarget(
             name: "TunvireoVPNWindowsHelper",
             dependencies: [
-                "OpenConnectCore",
-                "OpenConnectHelperLib",
-                "OpenConnectWindowsPlatform",
-                "OpenConnectWindowsHelperLib",
+                "TunvireoVPNCore",
+                "TunvireoVPNHelperLib",
+                "TunvireoVPNWindowsPlatform",
+                "TunvireoVPNWindowsHelperLib",
                 "CWindowsPlatform",
                 "COpenConnect"
             ],
-            path: "Sources/OpenConnectVPNWindowsHelper",
+            path: "Sources/TunvireoVPNWindowsHelper",
             exclude: ["WindowsHelperSessionCoordinator.swift"],
             sources: ["main.swift"],
             linkerSettings: [
@@ -398,22 +398,22 @@ let package = Package(
             ]
         ),
         .testTarget(
-            name: "OpenConnectCoreTests",
-            dependencies: ["OpenConnectCore", "OpenConnectHelperLib", "COpenConnect"],
-            path: "Tests/OpenConnectCoreTests"
+            name: "TunvireoVPNCoreTests",
+            dependencies: ["TunvireoVPNCore", "TunvireoVPNHelperLib", "COpenConnect"],
+            path: "Tests/TunvireoVPNCoreTests"
         ),
         .testTarget(
-            name: "OpenConnectWindowsTests",
+            name: "TunvireoVPNWindowsTests",
             dependencies: [
-                "OpenConnectCore",
-                "OpenConnectHelperLib",
-                "OpenConnectWindowsPlatform",
-                "OpenConnectWindowsAppLib",
-                "OpenConnectWindowsHelperLib",
+                "TunvireoVPNCore",
+                "TunvireoVPNHelperLib",
+                "TunvireoVPNWindowsPlatform",
+                "TunvireoVPNWindowsAppLib",
+                "TunvireoVPNWindowsHelperLib",
                 "CWindowsPlatform",
                 "CWindowsUI"
             ],
-            path: "Tests/OpenConnectWindowsTests"
+            path: "Tests/TunvireoVPNWindowsTests"
         )
     ]
 )

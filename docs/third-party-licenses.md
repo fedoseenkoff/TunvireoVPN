@@ -4,7 +4,7 @@ The original Tunvireo VPN code is licensed under MIT (see repository LICENSE).
 See [source manifest and unresolved checks](license-source-manifest.md) for
 the current evidence and requirements for public binary distribution.
 
-The About window uses the shared lists in `Sources/OpenConnectCore/Localization/AboutInformation.swift`.
+The About window uses the shared lists in `Sources/TunvireoVPNCore/Localization/AboutInformation.swift`.
 The Windows list follows the staged DLL inventory. The macOS list follows the
 bundled Frameworks in the existing application build. The Ubuntu list includes
 its distributed Swift libraries, direct system packages and principal OpenConnect

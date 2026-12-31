@@ -168,7 +168,7 @@ done
 
 # Bundle single-source localization files
 for lproj in en.lproj ru.lproj zh-Hans.lproj tr.lproj de.lproj; do
-    install -m 0644 "${REPO_ROOT}/Sources/OpenConnectCore/Resources/${lproj}/Localizable.strings" \
+    install -m 0644 "${REPO_ROOT}/Sources/TunvireoVPNCore/Resources/${lproj}/Localizable.strings" \
         "${STAGE_DIR}/usr/share/tunvireo-vpn/Resources/${lproj}/Localizable.strings"
 done
 

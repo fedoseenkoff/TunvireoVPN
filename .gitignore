@@ -6,14 +6,6 @@
 /AppVersion.txt
 /third-party/source-candidates/
 /Packaging/windows/prototypes/
-/Packaging/windows/resources/TunvireoVPN.res
-/Packaging/windows/resources/TunvireoVPN.version
-/Packaging/windows/resources/TunvireoVPN.rc
-/Packaging/windows/resources/TunvireoVPNHelper.rc
-/Packaging/windows/resources/TunvireoVPNHelper.res
-/Packaging/windows/resources/WixBanner.bmp
-/Packaging/windows/resources/WixDialog.bmp
-/Packaging/windows/resources/TunvireoVPN.manifest
 /Packaging/windows/resources/*.ico
 
 # Local audit material, retained in the working directory

@@ -34,11 +34,11 @@ jobs:
           bash -n Packaging/macos/build_dmg.sh
           cat VERSION
           plutil -lint \
-            Sources/OpenConnectCore/Resources/en.lproj/Localizable.strings \
-            Sources/OpenConnectCore/Resources/ru.lproj/Localizable.strings \
-            Sources/OpenConnectCore/Resources/zh-Hans.lproj/Localizable.strings \
-            Sources/OpenConnectCore/Resources/tr.lproj/Localizable.strings \
-            Sources/OpenConnectCore/Resources/de.lproj/Localizable.strings
+            Sources/TunvireoVPNCore/Resources/en.lproj/Localizable.strings \
+            Sources/TunvireoVPNCore/Resources/ru.lproj/Localizable.strings \
+            Sources/TunvireoVPNCore/Resources/zh-Hans.lproj/Localizable.strings \
+            Sources/TunvireoVPNCore/Resources/tr.lproj/Localizable.strings \
+            Sources/TunvireoVPNCore/Resources/de.lproj/Localizable.strings
       - name: Build & test (strict concurrency)
         run: |
           swift build -Xswiftc -strict-concurrency=complete
@@ -168,7 +168,7 @@ jobs:
         run: |
           swift --version
           swift package dump-package > $null
-          swift build --target OpenConnectCore -Xswiftc -strict-concurrency=complete
+          swift build --target TunvireoVPNCore -Xswiftc -strict-concurrency=complete
           .\Packaging\windows\test.ps1 -Suite Unit -OutputJson build\windows\unit-report.json
       - name: Build release Windows binaries & MSI
         shell: pwsh

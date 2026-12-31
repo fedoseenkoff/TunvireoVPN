@@ -167,7 +167,7 @@ def main() -> int:
     repo = Path(__file__).resolve().parent.parent
     scan_roots = [
         repo / "Tests",
-        repo / "Sources" / "OpenConnectCore" / "Resources",
+        repo / "Sources" / "TunvireoVPNCore" / "Resources",
     ]
     all_findings: list[tuple[str, str, int]] = []
     for root in scan_roots:

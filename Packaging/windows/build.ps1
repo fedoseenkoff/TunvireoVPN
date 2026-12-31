@@ -170,7 +170,7 @@ try {
 
     # Copy only the current TunvireoVPN localized resource bundle (en/ru/zh-Hans/tr/de .lproj)
     Get-ChildItem $binPath -Directory | Where-Object {
-        $_.Name -eq "TunvireoVPN_OpenConnectCore.bundle" -or $_.Name -eq "TunvireoVPN_OpenConnectCore.resources"
+        $_.Name -eq "TunvireoVPN_TunvireoVPNCore.bundle" -or $_.Name -eq "TunvireoVPN_TunvireoVPNCore.resources"
     } | ForEach-Object {
         Copy-Item $_.FullName -Destination $stageDir -Recurse -Force
     }

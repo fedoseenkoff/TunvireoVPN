@@ -243,7 +243,7 @@ if [ -f "Resources/AppIcon.icns" ]; then
     cp "Resources/AppIcon.icns" "${RESOURCES_DIR}/AppIcon.icns"
 fi
 
-for lproj in Sources/OpenConnectCore/Resources/ru.lproj Sources/OpenConnectCore/Resources/en.lproj Sources/OpenConnectCore/Resources/zh-Hans.lproj Sources/OpenConnectCore/Resources/tr.lproj Sources/OpenConnectCore/Resources/de.lproj; do
+for lproj in Sources/TunvireoVPNCore/Resources/ru.lproj Sources/TunvireoVPNCore/Resources/en.lproj Sources/TunvireoVPNCore/Resources/zh-Hans.lproj Sources/TunvireoVPNCore/Resources/tr.lproj Sources/TunvireoVPNCore/Resources/de.lproj; do
     if [ ! -f "${lproj}/Localizable.strings" ]; then
         echo "Error: missing localization resource ${lproj}/Localizable.strings" >&2
         exit 1
