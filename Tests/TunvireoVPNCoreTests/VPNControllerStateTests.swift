@@ -153,7 +153,8 @@ final class VPNControllerStateTests: XCTestCase {
             logBuffer: LogBuffer(maxLines: 5, maxChars: 200),
             defaults: defaults,
             pollIntervalSeconds: 0,
-            certificateLoader: certLoader
+            certificateLoader: certLoader,
+            previousHelperActiveProvider: { false }
         )
         return (controller, defaults, suite)
     }
@@ -330,7 +331,9 @@ final class VPNControllerStateTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
 
         ctrl.connect(profile: sampleProfile, vpnPassword: "synthetic-password", certPassword: "", otp: "")
-        try? await Task.sleep(nanoseconds: 950_000_000)
+        guard await waitForTestCondition({ ctrl.state.isUncertain }) else {
+            return XCTFail("Expected uncertain state after stop failure, got \(ctrl.state)")
+        }
 
         XCTAssertEqual(client.stopCallCount, 1)
         XCTAssertTrue(ctrl.state.isUncertain)
@@ -348,7 +351,12 @@ final class VPNControllerStateTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
 
         ctrl.connect(profile: sampleProfile, vpnPassword: "synthetic-password", certPassword: "", otp: "")
-        try? await Task.sleep(nanoseconds: 950_000_000)
+        guard await waitForTestCondition({
+            if case .error = ctrl.state { return true }
+            return false
+        }) else {
+            return XCTFail("Expected verification error after successful stop, got \(ctrl.state)")
+        }
 
         XCTAssertEqual(client.stopCallCount, 1)
         XCTAssertFalse(ctrl.state.isConnected)

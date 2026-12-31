@@ -1,5 +1,24 @@
 import Foundation
 
+/// Wait for an asynchronous controller transition with a monotonic deadline.
+@MainActor
+func waitForTestCondition(
+    timeout: Duration = .seconds(10),
+    _ condition: () -> Bool
+) async -> Bool {
+    let clock = ContinuousClock()
+    let deadline = clock.now.advanced(by: timeout)
+    while !condition() {
+        guard clock.now < deadline, !Task.isCancelled else { return false }
+        do {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        } catch {
+            return false
+        }
+    }
+    return true
+}
+
 /// PRIV-01..PRIV-03: Shared synthetic network fixtures using only RFC 5737 / RFC 2544 / RFC 3849
 /// documentation/benchmarking ranges and reserved synthetic private subnets & domains.
 /// Never place real addresses, zones, logins, or certificate contents here.

@@ -1168,8 +1168,14 @@ final class CoexistenceAuditRegressionTests: XCTestCase {
         unconfirmed.backupServer = "backup.example.test"
         unconfirmed.backupCredentialsConfirmed = false
         ctrl.connect(profile: unconfirmed, vpnPassword: "secret", certPassword: "", otp: "123456")
-        try? await Task.sleep(nanoseconds: 250_000_000)
-        XCTAssertFalse(client.servers.contains("backup.example.test"), "Must NOT send secrets to unconfirmed backup server")
+        guard await waitForTestCondition({
+            if case .error = ctrl.state { return true }
+            return false
+        }) else {
+            return XCTFail("Expected terminal failover decision, got \(ctrl.state)")
+        }
+        XCTAssertEqual(client.servers, Array(repeating: "primary.example.test", count: 3),
+                       "Must stop after three primary failures without sending secrets to the backup server")
         guard case .error(.authenticationFailed) = ctrl.state else {
             return XCTFail("Expected authenticationFailed requiring backup consent, got \(ctrl.state)")
         }
