@@ -9,7 +9,7 @@ from unittest.mock import patch
 from check_binary_distribution import approved_review, verify_dependencies
 from fetch_homebrew_source_candidates import candidates
 from record_linux_dependency import record_dependency
-from package_licenses import digest
+from package_licenses import digest, inventory
 
 
 class DistributionReviewTests(unittest.TestCase):
@@ -56,6 +56,14 @@ class DistributionReviewTests(unittest.TestCase):
             library.write_bytes(b"changed library")
             with self.assertRaises(SystemExit):
                 record_dependency(library, library.name, destination, receipt)
+
+    def test_provenance_json_is_not_a_binary(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root / "example.so.1").write_bytes(b"library")
+            (root / "example.so.json").write_text("{}")
+            files = inventory(root, "linux")["files"]
+            self.assertEqual([entry["fileName"] for entry in files], ["./example.so.1"])
 
     def test_source_candidate_hash_and_mirror(self):
         checksum = "a" * 64

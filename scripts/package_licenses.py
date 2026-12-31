@@ -4,6 +4,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -62,7 +63,7 @@ def inventory(stage, platform, final_signed=False):
         if not path.is_file():
             continue
         name = path.name.lower()
-        if not (name.endswith((".dll", ".exe", ".dylib")) or ".so" in name
+        if not (name.endswith((".dll", ".exe", ".dylib")) or re.search(r"\.so(?:\.\d+)*$", name)
                 or name in {"vpnc-script", "tunvireo-vpn", "tunvireovpn",
                             "tunvireovpnhelper", "tunvireovpnlinuxhelper"}):
             continue
