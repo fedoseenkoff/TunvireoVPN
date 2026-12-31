@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2
+
+- Secure temporary certificate file creation and cleanup against filesystem races.
+- Centralize application and package versions in VERSION.
+- Configure manual Swift CodeQL analysis and verify all supported platforms.
+
 ## 1.0.1
 
 - GitHub Releases update checks and installer handoff on macOS, Windows and Ubuntu.

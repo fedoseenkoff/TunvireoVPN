@@ -136,12 +136,10 @@ may require the application to be opened again when installation completes.
 
 ## Development
 
-- [macOS testing guide](MACOS-TESTING.md)
+- [macOS testing guide](Tests/MACOS-TESTING.md)
 - [Automated releases and signing](docs/releasing.md)
 - [Contribution guide](CONTRIBUTING.md)
 - [Security reporting](SECURITY.md)
-- [Architecture (Windows)](docs/windows/architecture.md)
-- [Code signing (Windows)](docs/windows/code-signing.md)
 - [Third-party licenses](docs/third-party-licenses.md)
 - [Source and redistribution manifest](docs/license-source-manifest.md)
 

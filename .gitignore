@@ -18,12 +18,6 @@
 
 # Local audit material, retained in the working directory
 /docs/archive/
-/docs/windows/llm-handoff/
-/docs/windows/*.zip
-/docs/windows/baseline.md
-/docs/windows/progress.md
-/docs/windows/native-probe.md
-/docs/windows/server-route-priority-status.md
 /docs/platform-parity.md
 /docs/cross-platform-audit-plan.md
 /docs/github-publication-plan.md

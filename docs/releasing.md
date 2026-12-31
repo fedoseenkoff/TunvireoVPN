@@ -31,7 +31,7 @@ Set repository Actions secrets in Settings → Secrets and variables → Actions
 
 Use uploadable certificates only where the issuer permits that key storage.
 For Windows HSM or SignPath signing, a provider-specific integration is
-required. See [Windows signing](windows/code-signing.md).
+required.
 
 macOS imports the certificate into a temporary runner keychain, signs using
 the existing build scripts, submits the DMG for notarization and staples
