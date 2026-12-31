@@ -62,13 +62,15 @@ cp wintun-0.14.1.zip openconnect-9.21/
 export PKG_CONFIG_PATH="$work/prefix/lib/pkgconfig:$MINGW_PREFIX/lib/pkgconfig"
 export PATH="$work/prefix/bin:$PATH"
 cd openconnect-9.21
+cp "$repo/Packaging/windows/patches/openconnect-9.21-mingw14-sec-api.patch" "$evidence/"
+patch -p1 < "$repo/Packaging/windows/patches/openconnect-9.21-mingw14-sec-api.patch"
 # Tunvireo VPN does not use RSA SecurID stoken; disabling it drops an unused
 # LGPL dependency and avoids stoken-0.93 incompatibility with Nettle 4.0.
 ./configure --prefix="$work/prefix" --with-gnutls --without-openssl \
     --without-stoken --without-libpskc --without-libproxy \
     --with-vpnc-script=vpnc-script-win.js --disable-dependency-tracking
-make -j"$(nproc)" openconnect.exe .libs/wintun.dll
 cp config.log "$evidence/openconnect-config.log"
+make -j"$(nproc)" openconnect.exe .libs/wintun.dll
 echo 'e5da8447dc2c320edc0fc52fa01885c103de8c118481f683643cacc3220dafce  .libs/wintun.dll' | sha256sum -c
 .libs/openconnect.exe --version | tee "$evidence/openconnect-version.txt"
 [[ -f .libs/libopenconnect-5.dll && -f "$work/prefix/bin/libgnutls-30.dll" ]]
