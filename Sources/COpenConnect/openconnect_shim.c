@@ -714,49 +714,96 @@ static void resolve_private_cert_dir(char *dir_path, size_t dir_path_size) {
     snprintf(dir_path, dir_path_size, "%s/ocvpn-helper-%u", tmp, (unsigned int)my_uid);
 }
 
-/* AUD-05: Strict verified zero-overwrite and unlink of helper-owned private cert temp files. */
+/* Anchor operations to a verified directory descriptor. Other users must not
+ * be able to replace entries between opening a file and unlinking its name. */
+static int open_private_cert_dir(const char *path) {
+    int fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) {
+        return -errno;
+    }
+    struct stat st;
+    if (fstat(fd, &st) != 0) {
+        int err = errno;
+        close(fd);
+        return -err;
+    }
+    if (!S_ISDIR(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 0022) != 0) {
+        close(fd);
+        return -EPERM;
+    }
+    return fd;
+}
+
+static int is_private_cert_file(const struct stat *st) {
+    return S_ISREG(st->st_mode) && st->st_uid == geteuid() && st->st_nlink == 1;
+}
+
+/* Verify the actual opened file before writing. Hard links must never be wiped. */
+static int secure_remove_file_at(int dir_fd, const char *name, size_t size_hint) {
+    int fd = openat(dir_fd, name, O_WRONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) {
+        return errno == ENOENT ? 0 : -errno;
+    }
+    struct stat st;
+    if (fstat(fd, &st) != 0) {
+        int err = errno;
+        close(fd);
+        return -err;
+    }
+    if (!is_private_cert_file(&st)) {
+        close(fd);
+        return -EPERM;
+    }
+
+    /* Unlink from the verified directory while the descriptor is still open. */
+    if (unlinkat(dir_fd, name, 0) != 0 && errno != ENOENT) {
+        int err = errno;
+        close(fd);
+        return -err;
+    }
+
+    unsigned char zeros[4096] = {0};
+    size_t remaining = st.st_size > 0 ? (size_t)st.st_size : size_hint;
+    int ret = 0;
+    while (remaining > 0) {
+        size_t chunk = remaining < sizeof(zeros) ? remaining : sizeof(zeros);
+        ssize_t written = write(fd, zeros, chunk);
+        if (written < 0 && errno == EINTR) {
+            continue;
+        }
+        if (written <= 0) {
+            ret = written == 0 ? -EIO : -errno;
+            break;
+        }
+        remaining -= (size_t)written;
+    }
+    if (ftruncate(fd, 0) != 0 && ret == 0) {
+        ret = -errno;
+    }
+    if (fsync(fd) != 0 && ret == 0) {
+        ret = -errno;
+    }
+    close(fd);
+    return ret;
+}
+
 static int secure_remove_file(char *path, size_t size_hint) {
     if (path == NULL || path[0] == '\0') {
         return 0;
     }
-
-    uid_t my_uid = geteuid();
-    struct stat st;
-    if (lstat(path, &st) != 0) {
-        int err = errno;
+    char *name = strrchr(path, '/');
+    if (name == NULL || name == path || name[1] == '\0') {
         path[0] = '\0';
-        return (err == ENOENT) ? 0 : -err;
+        return -EINVAL;
     }
-    if (!S_ISREG(st.st_mode) || S_ISLNK(st.st_mode) || st.st_uid != my_uid) {
-        path[0] = '\0';
-        return -EPERM;
-    }
-
-    size_t wipe_size = (st.st_size > 0) ? (size_t)st.st_size : size_hint;
-    int fd = open(path, O_WRONLY | O_NOFOLLOW);
-    if (fd >= 0) {
-        unsigned char zeros[4096];
-        memset(zeros, 0, sizeof(zeros));
-        size_t remaining = wipe_size > 0 ? wipe_size : sizeof(zeros);
-        while (remaining > 0) {
-            size_t chunk = remaining < sizeof(zeros) ? remaining : sizeof(zeros);
-            ssize_t w = write(fd, zeros, chunk);
-            if (w <= 0) {
-                if (w < 0 && errno == EINTR) {
-                    continue;
-                }
-                break;
-            }
-            remaining -= (size_t)w;
-        }
-        (void)ftruncate(fd, 0);
-        (void)fsync(fd);
-        close(fd);
-    }
-
-    int ret = 0;
-    if (unlink(path) != 0 && errno != ENOENT) {
-        ret = -errno;
+    *name++ = '\0';
+    int dir_fd = open_private_cert_dir(path);
+    int ret = dir_fd;
+    if (dir_fd >= 0) {
+        ret = secure_remove_file_at(dir_fd, name, size_hint);
+        close(dir_fd);
+    } else if (dir_fd == -ENOENT) {
+        ret = 0;
     }
     path[0] = '\0';
     return ret;
@@ -853,30 +900,21 @@ int oc_shim_cleanup_stale_certs_in_dir_ex(const char *dir_path, oc_shim_cleanup_
         }
         return -EINVAL;
     }
-    uid_t my_uid = geteuid();
-    struct stat dir_st;
-    if (lstat(dir_path, &dir_st) != 0) {
-        int err = errno;
-        if (err == ENOENT) {
+    int dir_fd = open_private_cert_dir(dir_path);
+    if (dir_fd < 0) {
+        if (dir_fd == -ENOENT) {
             return 0;
         }
         if (out_report != NULL) {
             out_report->failed_count = 1;
-            out_report->last_errno = err;
+            out_report->last_errno = -dir_fd;
         }
-        return -err;
+        return dir_fd;
     }
-    if (!S_ISDIR(dir_st.st_mode) || S_ISLNK(dir_st.st_mode) || dir_st.st_uid != my_uid) {
-        if (out_report != NULL) {
-            out_report->failed_count = 1;
-            out_report->last_errno = EPERM;
-        }
-        return -EPERM;
-    }
-
-    DIR *dir = opendir(dir_path);
+    DIR *dir = fdopendir(dir_fd);
     if (dir == NULL) {
         int err = errno;
+        close(dir_fd);
         if (out_report != NULL) {
             out_report->failed_count = 1;
             out_report->last_errno = err;
@@ -921,15 +959,10 @@ int oc_shim_cleanup_stale_certs_in_dir_ex(const char *dir_path, oc_shim_cleanup_
             }
         }
 
-        char full_path[PATH_MAX];
-        int n = snprintf(full_path, sizeof(full_path), "%s/%s", dir_path, name);
-        if (n <= 0 || (size_t)n >= sizeof(full_path)) {
-            continue;
-        }
-
-        /* Never delete symlinks, non-regular files, or files owned by another UID */
+        /* Filter entries before inspecting PID ownership; removal verifies the
+         * opened descriptor independently of this directory entry. */
         struct stat st;
-        if (lstat(full_path, &st) != 0) {
+        if (fstatat(dir_fd, name, &st, AT_SYMLINK_NOFOLLOW) != 0) {
             int err = errno;
             if (err != ENOENT) {
                 failed++;
@@ -937,7 +970,7 @@ int oc_shim_cleanup_stale_certs_in_dir_ex(const char *dir_path, oc_shim_cleanup_
             }
             continue;
         }
-        if (!S_ISREG(st.st_mode) || S_ISLNK(st.st_mode) || st.st_uid != my_uid) {
+        if (!is_private_cert_file(&st)) {
             continue;
         }
 
@@ -965,7 +998,7 @@ int oc_shim_cleanup_stale_certs_in_dir_ex(const char *dir_path, oc_shim_cleanup_
             }
         }
 
-        int rm_ret = secure_remove_file(full_path, 0);
+        int rm_ret = secure_remove_file_at(dir_fd, name, 0);
         if (rm_ret == 0) {
             removed++;
         } else {
@@ -1018,56 +1051,73 @@ static int materialize_private_cert(
 
     char dir_path[PATH_MAX];
     resolve_private_cert_dir(dir_path, sizeof(dir_path));
-    uid_t my_uid = geteuid();
-
     if (mkdir(dir_path, 0700) != 0 && errno != EEXIST) {
         return -errno;
     }
-
-    struct stat st;
-    if (lstat(dir_path, &st) != 0) {
-        return -errno;
+    int dir_fd = open_private_cert_dir(dir_path);
+    if (dir_fd < 0) {
+        return dir_fd;
     }
-    if (!S_ISDIR(st.st_mode) || S_ISLNK(st.st_mode) || st.st_uid != my_uid) {
-        return -EPERM;
-    }
-    if (chmod(dir_path, 0700) != 0) {
-        return -errno;
+    if (fchmod(dir_fd, 0700) != 0) {
+        int err = errno;
+        close(dir_fd);
+        return -err;
     }
 
     unsigned long long now_sec = (unsigned long long)time(NULL);
-    int n = snprintf(out_path, out_path_size, "%s/ocvpn-cert-pid%d-t%llu-XXXXXX", dir_path, (int)getpid(), now_sec);
+    char name[96];
+    int fd = -1;
+    for (int attempt = 0; attempt < 10; attempt++) {
+        unsigned long long random_suffix;
+        arc4random_buf(&random_suffix, sizeof(random_suffix));
+        snprintf(name, sizeof(name), "ocvpn-cert-pid%d-t%llu-%016llx",
+                 (int)getpid(), now_sec, random_suffix);
+        fd = openat(dir_fd, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+        if (fd >= 0 || errno != EEXIST) {
+            break;
+        }
+    }
+    if (fd < 0) {
+        int err = errno;
+        close(dir_fd);
+        return -err;
+    }
+    int n = snprintf(out_path, out_path_size, "%s/%s", dir_path, name);
     if (n <= 0 || (size_t)n >= out_path_size) {
+        close(fd);
+        if (secure_remove_file_at(dir_fd, name, 0) != 0 && out_cleanup_failed != NULL) {
+            *out_cleanup_failed = 1;
+        }
+        close(dir_fd);
         out_path[0] = '\0';
         return -ENAMETOOLONG;
     }
 
-    int fd = mkstemp(out_path);
-    if (fd < 0) {
-        out_path[0] = '\0';
-        return -errno;
-    }
     if (fchmod(fd, 0600) != 0) {
-        int saved_err = errno;
+        int err = errno;
         close(fd);
-        if (secure_remove_file(out_path, 0) != 0 && out_cleanup_failed != NULL) {
+        if (secure_remove_file_at(dir_fd, name, 0) != 0 && out_cleanup_failed != NULL) {
             *out_cleanup_failed = 1;
         }
-        return -saved_err;
+        close(dir_fd);
+        out_path[0] = '\0';
+        return -err;
     }
 
     size_t written_total = 0;
     while (written_total < len) {
         ssize_t w = write(fd, data + written_total, len - written_total);
-        if (w < 0) {
-            if (errno == EINTR) {
+        if (w <= 0) {
+            if (w < 0 && errno == EINTR) {
                 continue;
             }
-            int saved_err = errno;
+            int saved_err = w == 0 ? EIO : errno;
             close(fd);
-            if (secure_remove_file(out_path, written_total) != 0 && out_cleanup_failed != NULL) {
+            if (secure_remove_file_at(dir_fd, name, written_total) != 0 && out_cleanup_failed != NULL) {
                 *out_cleanup_failed = 1;
             }
+            close(dir_fd);
+            out_path[0] = '\0';
             return -saved_err;
         }
         written_total += (size_t)w;
@@ -1075,6 +1125,7 @@ static int materialize_private_cert(
 
     (void)fsync(fd);
     close(fd);
+    close(dir_fd);
     return 0;
 }
 

@@ -230,6 +230,41 @@ final class LibOpenConnectShimTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: targetFile.path))
     }
 
+    #if canImport(Darwin) || canImport(Glibc)
+    func testStaleCertCleanupRejectsHardLinksAndUntrustedDirectories() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("oc-cert-trust-\(UUID().uuidString)")
+        let directory = root.appendingPathComponent("certs")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let original = root.appendingPathComponent("keep")
+        let hardLink = directory.appendingPathComponent("ocvpn-cert-pid999999-hardlink")
+        let stale = directory.appendingPathComponent("ocvpn-cert-pid999999-stale")
+        let directoryLink = root.appendingPathComponent("symlink")
+        let contents = Data("synthetic keep".utf8)
+        try contents.write(to: original)
+        try FileManager.default.linkItem(at: original, to: hardLink)
+        try Data("synthetic cert".utf8).write(to: stale)
+        try FileManager.default.createSymbolicLink(at: directoryLink, withDestinationURL: directory)
+
+        var report = oc_shim_cleanup_report()
+        XCTAssertLessThan(directoryLink.path.withCString { oc_shim_cleanup_stale_certs_in_dir_ex($0, &report) }, 0)
+        XCTAssertEqual(report.failed_count, 1)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: stale.path))
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o770], ofItemAtPath: directory.path)
+        XCTAssertEqual(directory.path.withCString { oc_shim_cleanup_stale_certs_in_dir_ex($0, &report) }, -Int32(EPERM))
+        XCTAssertEqual(report.failed_count, 1)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: stale.path))
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
+        XCTAssertEqual(directory.path.withCString { oc_shim_cleanup_stale_certs_in_dir_ex($0, &report) }, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: stale.path))
+        XCTAssertEqual(try Data(contentsOf: original), contents)
+        XCTAssertEqual(try Data(contentsOf: hardLink), contents)
+    }
+    #endif
+
     func testErrorClassificationOnlyRetriesConfirmedNetworkErrors() {
         XCTAssertEqual(oc_shim_classify_connect_error(-Int32(ETIMEDOUT), 0, 0, 0, 0), OC_SHIM_STATUS_NETWORK_ERROR)
         XCTAssertEqual(oc_shim_classify_connect_error(-Int32(ECONNREFUSED), 0, 0, 0, 0), OC_SHIM_STATUS_NETWORK_ERROR)
