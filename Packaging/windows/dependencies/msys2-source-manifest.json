@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "description": "Controlled Windows x64 OpenConnect/GnuTLS/Wintun source-build inputs and verified MSYS2 MINGW64 transitive dependency closure (verified in GitHub Actions run 52994977956).",
+  "built_from_source": {
+    "gnutls": {
+      "version": "3.8.14-5",
+      "spdx_license": "LGPL-2.1-or-later",
+      "source_url": "https://repo.msys2.org/mingw/sources/mingw-w64-gnutls-3.8.14-5.src.tar.zst",
+      "source_sha256": "8de7a718d0182a34e2628eddb3fed31352275e6639eeab4a5d0959921d61ce5f",
+      "upstream_archive_sha256": "7e2d258071f5db9620aa7ff34259331d004f7beafa3eb18560cfaf60acfbf02a",
+      "dlls": ["libgnutls-30.dll"]
+    },
+    "openconnect": {
+      "version": "9.21",
+      "spdx_license": "LGPL-2.1-only",
+      "source_url": "https://www.infradead.org/openconnect/download/openconnect-9.21.tar.gz",
+      "source_sha256": "5b32369467db6e5f317aa1ed12cfcbb81ed00bdbc765450b6bfcbdc300944a58",
+      "header_sha256": "3b3e444845b47653dbcf6aa67f4a82c99ab4603393560e3edc47906f41e6e029",
+      "patches": ["Packaging/windows/patches/openconnect-9.21-mingw14-sec-api.patch"],
+      "dlls": ["libopenconnect-5.dll"]
+    }
+  },
+  "prebuilt_verified": {
+    "wintun": {
+      "version": "0.14.1",
+      "spdx_license": "LicenseRef-Wintun-Prebuilt-0.14.1",
+      "archive_url": "https://www.wintun.net/builds/wintun-0.14.1.zip",
+      "archive_sha256": "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51",
+      "dlls": {
+        "wintun.dll": "e5da8447dc2c320edc0fc52fa01885c103de8c118481f683643cacc3220dafce"
+      }
+    }
+  },
+  "msys2_transitive_packages": {
+    "mingw-w64-x86_64-brotli": {
+      "baseline_version": "1.2.1-2",
+      "spdx_license": "MIT",
+      "dlls": ["libbrotlicommon.dll", "libbrotlidec.dll", "libbrotlienc.dll"]
+    },
+    "mingw-w64-x86_64-gettext-runtime": {
+      "baseline_version": "1.0-2",
+      "spdx_license": "LGPL-2.1-or-later",
+      "dlls": ["libintl-8.dll"]
+    },
+    "mingw-w64-x86_64-gmp": {
+      "baseline_version": "6.3.0-3",
+      "spdx_license": "LGPL-3.0-or-later OR GPL-2.0-or-later",
+      "dlls": ["libgmp-10.dll"]
+    },
+    "mingw-w64-x86_64-libffi": {
+      "baseline_version": "3.8.3-1",
+      "spdx_license": "MIT",
+      "dlls": ["libffi-8.dll"]
+    },
+    "mingw-w64-x86_64-libiconv": {
+      "baseline_version": "1.19.1-1",
+      "spdx_license": "LGPL-2.1-or-later",
+      "dlls": ["libiconv-2.dll"]
+    },
+    "mingw-w64-x86_64-libidn2": {
+      "baseline_version": "2.3.8-5",
+      "spdx_license": "LGPL-3.0-or-later OR GPL-2.0-or-later",
+      "dlls": ["libidn2-0.dll"]
+    },
+    "mingw-w64-x86_64-libtasn1": {
+      "baseline_version": "4.21.0-3",
+      "spdx_license": "LGPL-2.1-or-later",
+      "dlls": ["libtasn1-6.dll"]
+    },
+    "mingw-w64-x86_64-libunistring": {
+      "baseline_version": "1.5-1",
+      "spdx_license": "LGPL-3.0-or-later OR GPL-3.0-or-later",
+      "dlls": ["libunistring-5.dll"]
+    },
+    "mingw-w64-x86_64-libwinpthread": {
+      "baseline_version": "14.0.0.r861.g1ab7bf398-1",
+      "spdx_license": "MIT AND BSD-3-Clause",
+      "dlls": ["libwinpthread-1.dll"]
+    },
+    "mingw-w64-x86_64-libxml2": {
+      "baseline_version": "2.15.4-3",
+      "spdx_license": "MIT",
+      "dlls": ["libxml2-16.dll"]
+    },
+    "mingw-w64-x86_64-lz4": {
+      "baseline_version": "1.12.0-1",
+      "spdx_license": "BSD-2-Clause",
+      "dlls": ["liblz4.dll"]
+    },
+    "mingw-w64-x86_64-nettle": {
+      "baseline_version": "4.0-1",
+      "spdx_license": "LGPL-3.0-or-later OR GPL-2.0-or-later",
+      "dlls": ["libhogweed-7.dll", "libnettle-9.dll"]
+    },
+    "mingw-w64-x86_64-p11-kit": {
+      "baseline_version": "0.26.6-2",
+      "spdx_license": "BSD-3-Clause",
+      "dlls": ["libp11-kit-0.dll"]
+    },
+    "mingw-w64-x86_64-zlib": {
+      "baseline_version": "1.4-4",
+      "spdx_license": "Zlib",
+      "dlls": ["libz-1.dll", "zlib1.dll"]
+    },
+    "mingw-w64-x86_64-zstd": {
+      "baseline_version": "1.6.0-1",
+      "spdx_license": "BSD-3-Clause OR GPL-2.0-or-later",
+      "dlls": ["libzstd.dll"]
+    }
+  }
+}

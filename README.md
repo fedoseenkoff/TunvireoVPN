@@ -30,7 +30,15 @@ Use Swift 5.10 or later compatible with the platform SDK. Windows development ha
 
 ### Windows (x64)
 
-Install Swift from [Swift.org](https://www.swift.org/install/windows/), Visual Studio C++ Build Tools, Windows SDK, Python 3, 7-Zip, PowerShell 7 and WiX 7. Run from the repository root.
+Install Swift from [Swift.org](https://www.swift.org/install/windows/), Visual Studio C++ Build Tools, Windows SDK, MSYS2 (MINGW64), Python 3, PowerShell 7 and WiX 5/7. Run from the repository root.
+
+First build the hash-verified OpenConnect 9.21, GnuTLS 3.8.14, Wintun 0.14.1 and transitive MSYS2 DLLs inside MSYS2 MINGW64:
+
+```bash
+bash Packaging/windows/build_source_probe.sh --vendor-dir Vendor/windows "$(mktemp -d)/source-build"
+```
+
+Then verify build inputs, run unit tests and package the MSI in PowerShell 7:
 
 ```powershell
 pwsh -NoProfile -File Packaging/windows/prepare_dependencies.ps1
@@ -39,7 +47,7 @@ pwsh -NoProfile -File Packaging/windows/test.ps1 -Suite Unit
 pwsh -NoProfile -File Packaging/windows/build.ps1 -Configuration Release -Architecture x64
 ```
 
-Preparation obtains the pinned upstream installer and source header, verifies SHA-256, extracts the required DLLs and generates the import library and Win32 resources. For offline use, pass `-InstallerPath` and `-SourceArchivePath` to prepare_dependencies.ps1. The installer will be under build/windows. See [Windows toolchain](Packaging/windows/toolchain.md).
+Preparation verifies every staged DLL against the generated SHA-256 manifest, checks the pinned OpenConnect 9.21 header and official Wintun 0.14.1 DLL hashes, and generates the MSVC import library and Win32 resources. The installer will be under `build/windows`. See [Windows toolchain](Packaging/windows/toolchain.md).
 
 ### Ubuntu
 

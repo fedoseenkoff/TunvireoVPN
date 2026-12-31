@@ -57,9 +57,8 @@ public enum AboutInformation {
     }
 
     private static let swiftLicense = "Apache-2.0 with Swift Runtime Library Exception"
-    private static let gccLicense = "GPL-3.0-or-later with GCC Runtime Library Exception"
 
-    private static let openConnectLibraries: [AboutLibrary] = [
+    private static let openConnectCoreLibraries: [AboutLibrary] = [
         .init(name: "OpenConnect (libopenconnect)", license: "LGPL-2.1-only; BSD-3-Clause portions"),
         .init(name: "GnuTLS", license: "LGPL-2.1-or-later"),
         .init(name: "Nettle / Hogweed", license: "LGPL-3.0-or-later OR GPL-2.0-or-later"),
@@ -67,7 +66,10 @@ public enum AboutInformation {
         .init(name: "libtasn1", license: "LGPL-2.1-or-later"),
         .init(name: "p11-kit", license: "BSD-3-Clause"),
         .init(name: "libidn2", license: "LGPL-3.0-or-later OR GPL-2.0-or-later"),
-        .init(name: "libunistring", license: "LGPL-3.0-or-later OR GPL-2.0-or-later"),
+        .init(name: "libunistring", license: "LGPL-3.0-or-later OR GPL-3.0-or-later")
+    ]
+
+    private static let openConnectLibraries: [AboutLibrary] = openConnectCoreLibraries + [
         .init(name: "stoken", license: "LGPL-2.1-or-later")
     ]
 
@@ -109,15 +111,15 @@ public enum AboutInformation {
                 .init(name: "FoundationICU / ICU", license: "Apache-2.0 with Swift Runtime Library Exception; Unicode license")
             ]
         case .windows:
-            return openConnectLibraries + [
+            return openConnectCoreLibraries + [
                 .init(name: "libxml2", license: "MIT"),
                 .init(name: "zlib", license: "Zlib"),
                 .init(name: "LZ4", license: "BSD-2-Clause (library)"),
-                .init(name: "liblzma (XZ Utils)", license: "Public domain / 0BSD (release-dependent)"),
+                .init(name: "Brotli", license: "MIT"),
+                .init(name: "Zstandard (zstd)", license: "BSD-3-Clause OR GPL-2.0-or-later"),
                 .init(name: "GNU libiconv", license: "LGPL-2.1-or-later"),
                 .init(name: "GNU gettext (libintl)", license: "LGPL-2.1-or-later"),
                 .init(name: "libffi", license: "MIT"),
-                .init(name: "GCC (libgcc_s_seh / libstdc++)", license: gccLicense),
                 .init(name: "MinGW-w64 winpthreads (libwinpthread)", license: "MIT AND BSD-3-Clause"),
                 .init(name: "Wintun", license: "GPL-2.0-only (source); Wintun Prebuilt Binaries License (signed DLL)"),
                 .init(name: "Swift runtime / SwiftCRT / SwiftWinSDK", license: swiftLicense),
