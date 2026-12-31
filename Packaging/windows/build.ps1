@@ -153,9 +153,6 @@ try {
 
     Copy-Item (Join-Path $binPath "TunvireoVPNWindows.exe") $stageDir -Force
     Copy-Item (Join-Path $binPath "TunvireoVPNWindowsHelper.exe") $stageDir -Force
-    Copy-Item (Join-Path $repoRoot "Vendor\windows\openconnect\bin\*.dll") $stageDir -Force
-    Copy-Item (Join-Path $repoRoot "Vendor\windows\wintun\wintun.dll") $stageDir -Force
-
     # Copy Swift runtime DLLs so MSI runs on clean Windows 11 without Swift SDK installed
     $swiftRuntimesRoot = Join-Path $env:LOCALAPPDATA "Programs\Swift\Runtimes"
     if (Test-Path $swiftRuntimesRoot) {
@@ -167,6 +164,9 @@ try {
             Copy-Item (Join-Path $latestRuntimeBin "*.dll") $stageDir -Force
         } else { throw "Matching Swift runtime not found: $latestRuntimeBin" }
     } else { throw "Swift runtime directory not found" }
+
+    # Stage only pinned OpenConnect dependencies, including Wintun.
+    & "$PSScriptRoot/stage_dependencies.ps1" -StageDir $stageDir
 
     # Copy only the current TunvireoVPN localized resource bundle (en/ru/zh-Hans/tr/de .lproj)
     Get-ChildItem $binPath -Directory | Where-Object {

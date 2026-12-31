@@ -8,11 +8,7 @@ $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 $vendor = Join-Path $root "Vendor/windows/openconnect"
 $manifest = Join-Path $PSScriptRoot "dependencies/SHA256SUMS.txt"
-$expected = @{}
-foreach ($line in Get-Content $manifest) {
-    if ($line -notmatch '^([A-Fa-f0-9]{64})\s+([A-Za-z0-9_.+-]+\.dll)\s+\d+$') { throw "Invalid dependency manifest" }
-    $expected[$Matches[2]] = $Matches[1]
-}
+$expected = & "$PSScriptRoot/dependencies/read_manifest.ps1"
 function Test-DependencyHash([string]$Path, [string]$Hash) {
     (Test-Path -LiteralPath $Path -PathType Leaf) -and ((Get-FileHash -LiteralPath $Path).Hash -eq $Hash)
 }
