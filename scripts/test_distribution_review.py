@@ -57,6 +57,27 @@ class DistributionReviewTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 record_dependency(library, library.name, destination, receipt)
 
+    def test_linux_dependency_preserves_toolchain_notices(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            library = root / "usr/lib/swift/linux/example.so"
+            library.parent.mkdir(parents=True)
+            library.write_bytes(b"original library")
+            notice = root / "tunvireo-toolchain-notices/usr/share/swift/LICENSE.txt"
+            notice.parent.mkdir(parents=True)
+            notice.write_text("Swift License\n", encoding="utf-8")
+            receipt = root / "tunvireo-swift-receipt.json"
+            checksum = digest(library, "sha256")
+            receipt.write_text(json.dumps({
+                "runtime_files": {library.name: checksum}, "version": "6.4.3",
+                "archive_sha256": "a" * 64
+            }))
+            destination = root / "provenance"
+            record_dependency(library, library.name, destination, receipt)
+            copied = destination / "toolchain-notices/usr/share/swift/LICENSE.txt"
+            self.assertTrue(copied.is_file())
+            self.assertEqual(copied.read_text(encoding="utf-8"), "Swift License\n")
+
     def test_provenance_json_is_not_a_binary(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)

@@ -205,7 +205,7 @@ recipients still need to be satisfied.
   by version/commit and SHA-256. Build the matching MSVC import library from
   the resulting exports. Fetch the original Wintun 0.14.1 ZIP separately,
   verify its published SHA-256 and preserve the signed amd64 DLL byte for byte.
-- Include all applicable original notices and the complete reviewed
+- Include all applicable original notices (see [Swift 6.4.4 notice manifest](../licenses/swift-6.4.4/README.md) for the Windows toolchain commit-pinned notices, whose 17 files match `licenses/swift-6.4.3/` byte for byte) and the complete reviewed
   `third-party-sources-windows-x64.tar.xz` alongside the MSI. Verify runtime
   imports, certificate authentication and installation/upgrade on a dedicated
   Windows x64 system with the separately installed Microsoft Redistributable.

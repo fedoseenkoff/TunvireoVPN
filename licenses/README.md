@@ -14,4 +14,4 @@ public redistribution. See the accompanying license-source-manifest.md.
 
 LZ4-1.9.4-LICENSE.txt and XZ-5.6.2-COPYING.txt were retrieved from the upstream repositories at the indicated version tags (https://github.com/lz4/lz4/blob/v1.9.4/lib/LICENSE and https://github.com/tukaani-project/xz/blob/v5.6.2/COPYING). These versions match the available Windows PE version evidence. Complete correspondence and all release-specific notices still require review.
 
-The [Swift 6.4.3 notice directory](swift-6.4.3/README.md) records immutable upstream source references and hashes for Swift, Foundation, libdispatch and ICU 76.1. Review those notices against the version of the toolchain actually packaged.
+The [Swift 6.4.3 notice directory](swift-6.4.3/README.md) and [Swift 6.4.4 notice manifest](swift-6.4.4/README.md) record immutable upstream source references and hashes for Swift, Foundation, libdispatch and ICU 76.1. Review those notices against the version of the toolchain actually packaged.
