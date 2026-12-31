@@ -169,6 +169,33 @@ jobs:
       - name: Install WiX UI extension
         shell: pwsh
         run: wix extension add --global WixToolset.UI.wixext/5.0.2
+      - name: Cache controlled Windows OpenConnect/GnuTLS source build
+        id: win-deps-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            Vendor/windows/openconnect
+            Vendor/windows/wintun
+          key: windows-openconnect-src-v1-${{ hashFiles('Packaging/windows/build_source_probe.sh', 'Packaging/windows/patches/**', 'Packaging/windows/dependencies/openconnect.def') }}
+      - name: Setup MSYS2 MINGW64 for controlled source build
+        if: steps.win-deps-cache.outputs.cache-hit != 'true'
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            base-devel git curl unzip mingw-w64-x86_64-toolchain
+            mingw-w64-x86_64-pkgconf mingw-w64-x86_64-autotools
+            mingw-w64-x86_64-brotli mingw-w64-x86_64-gettext-tools
+            mingw-w64-x86_64-gmp mingw-w64-x86_64-libidn2
+            mingw-w64-x86_64-libtasn1 mingw-w64-x86_64-libunistring
+            mingw-w64-x86_64-nettle mingw-w64-x86_64-p11-kit
+            mingw-w64-x86_64-zlib mingw-w64-x86_64-zstd
+            mingw-w64-x86_64-libxml2 mingw-w64-x86_64-lz4
+      - name: Build Windows OpenConnect, GnuTLS and verified Wintun from source
+        if: steps.win-deps-cache.outputs.cache-hit != 'true'
+        shell: msys2 {0}
+        run: bash Packaging/windows/build_source_probe.sh --vendor-dir Vendor/windows "$(mktemp -d)/source-build"
       - name: Verify and prepare dependencies
         shell: pwsh
         run: .\Packaging\windows\prepare_dependencies.ps1
@@ -197,6 +224,7 @@ jobs:
           path: |
             build/windows/SHA256SUMS.txt
             build/windows/stage-Release-x64/Legal/SBOM.spdx.json
+            build/windows/stage-Release-x64/Legal/DependencyProvenance/
             build/windows/stage-Release-x64/Legal/windows-dependency-inputs.txt
             build/windows/stage-Release-x64/Legal/swift-version.txt
             build/windows/unit-report.json

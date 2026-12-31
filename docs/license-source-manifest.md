@@ -114,9 +114,12 @@ vendor binaries with a controlled source build and verify compatibility.
   the resulting helper registration and matching signatures before release.
 - Original code and artwork ownership was confirmed by the repository owner. See [artwork provenance](artwork-provenance.md). Confirm rights separately for any new third-party contributions.
 - Include full version-specific notices, not only generic license texts.
-- The generated SPDX file is a binary inventory with NOASSERTION for
-  unverified per-file licenses. Complete the license conclusions once
-  evidence is available.
+- The generated SPDX file (`SBOM.spdx.json`) now populates verified
+  `licenseConcluded` expressions whenever verified provenance is present
+  (GPG-verified Swift 6.4.3 receipt on Ubuntu, Homebrew keg SBOMs and verified
+  `vpnc-script` on macOS, and controlled source-build `windows-provenance.json`
+  plus Swift 6.4.4 on Windows), while safely retaining `NOASSERTION` for any
+  unverified or tampered binary.
 
 Until these checks are completed, the packages are development artifacts.
 
@@ -192,24 +195,24 @@ recipients still need to be satisfied.
   ZIP. It no longer extracts Wintun from the GUI installer. The official URL
   has a hash-pinned fallback mirror, and the archive and amd64 DLL are checked
   against the published hashes before copying.
-- The manually triggered `Windows source dependency probe` (GitHub Actions run
-  `52994977956`, `windows-latest`, MSYS2 MINGW64 GCC 16.2.0 / mingw-w64 14)
-  succeeded end to end: it built GnuTLS 3.8.14 and OpenConnect 9.21
-  (`--without-stoken`, with the recorded
-  `Packaging/windows/patches/openconnect-9.21-mingw14-sec-api.patch`) from
-  hash-pinned source inputs, verified Wintun 0.14.1 byte for byte, confirmed
-  all six VPN protocols (`anyconnect`, `nc`, `gp`, `pulse`, `f5`, `fortinet`)
-  and all 19 `openconnect_*` exports used by `openconnect_shim_win32.c`, and
-  mapped the full 21-DLL transitive closure to 15 exact MSYS2 package versions,
-  their `repo.msys2.org/mingw/sources/*.src.tar.zst` URLs and license texts.
-  Next step: pin those 15 MSYS2 binary/source packages (and download/verify
-  their `.src.tar.zst` archives), switch `prepare_dependencies.ps1` and
-  `openconnect.def` to the controlled source build, and verify compatibility on
-  Windows 11 x64 before clearing Windows binary distribution.
-- Include all applicable original notices (see [Swift 6.4.4 notice manifest](../licenses/swift-6.4.4/README.md) for the Windows toolchain commit-pinned notices, whose 17 files match `licenses/swift-6.4.3/` byte for byte) and the complete reviewed
-  `third-party-sources-windows-x64.tar.xz` alongside the MSI. Verify runtime
-  imports, certificate authentication and installation/upgrade on a dedicated
-  Windows x64 system with the separately installed Microsoft Redistributable.
+- Windows CI (`ci.yml`) and release (`release.yml`) now build OpenConnect 9.21
+  (`--without-stoken`, with
+  `Packaging/windows/patches/openconnect-9.21-mingw14-sec-api.patch`), GnuTLS
+  3.8.14 (`mingw-w64-gnutls-3.8.14-5.src.tar.zst`) and official Wintun 0.14.1
+  directly via `Packaging/windows/build_source_probe.sh --vendor-dir Vendor/windows`
+  instead of extracting DLLs from `openconnect-gui-1.6.2-win64.exe`. The legacy
+  `distributor-LICENSE.txt` and OpenConnect-GUI `SHA256SUMS.txt` were removed.
+  Every staged DLL's SHA-256, package version, SPDX license expression,
+  `repo.msys2.org/mingw/sources/*.src.tar.zst` URL and upstream license directory
+  are preserved under `Legal/DependencyProvenance/` and verified in
+  `Packaging/windows/dependencies/msys2-source-manifest.json`.
+- Before clearing Windows binary distribution, assemble and host the complete
+  reviewed `third-party-sources-windows-x64.tar.xz` (GnuTLS, OpenConnect +
+  patch, all 15 MSYS2 `.src.tar.zst` archives, and Swift 6.4.4 notices) at an
+  immutable HTTPS URL, record its SHA-256 and per-DLL hashes in
+  `docs/binary-distribution-status.json`, and verify installation/upgrade and
+  live VPN compatibility on a clean Windows 11 x64 VM with the separately
+  installed Microsoft Visual C++ Redistributable.
 
 The current release workflow requires reviewed evidence for all four platform
 builds. To enable Ubuntu releases independently before macOS and Windows are

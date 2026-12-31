@@ -12,4 +12,3 @@
 *.dll binary
 *.lib binary
 licenses/** -text -whitespace
-Packaging/windows/dependencies/distributor-LICENSE.txt -text -whitespace
