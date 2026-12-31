@@ -192,20 +192,21 @@ recipients still need to be satisfied.
   ZIP. It no longer extracts Wintun from the GUI installer. The official URL
   has a hash-pinned fallback mirror, and the archive and amd64 DLL are checked
   against the published hashes before copying.
-- The manually triggered `Windows source dependency probe` builds OpenConnect
-  9.21 and GnuTLS 3.8.14 from hash-pinned source inputs in a dedicated MSYS2
-  runner. It preserves the package list, compiler version, recipe, configuration
-  logs and binary hashes as audit metadata. It tests the candidate library
-  dependencies and version without starting a VPN. The GnuTLS source package
-  includes MSYS2 patches. The remaining MinGW package versions and corresponding
-  source archives must be pinned and reviewed before replacing the production
-  dependency path. Replace DLL extraction from the GUI installer with the
-  verified source build only after compatibility tests succeed. Pin upstream source
-  archives, MSYS2 package recipes, toolchain inputs, patches and configuration
-  by version/commit and SHA-256. Build the matching MSVC import library from
-  the resulting exports. Fetch the original Wintun 0.14.1 ZIP separately,
-  verify its published SHA-256 and preserve the signed amd64 DLL byte for byte.
-- Include all applicable original notices and the complete reviewed
+- The manually triggered `Windows source dependency probe` (GitHub Actions run
+  `52994977956`, `windows-latest`, MSYS2 MINGW64 GCC 16.2.0 / mingw-w64 14)
+  succeeded end to end: it built GnuTLS 3.8.14 and OpenConnect 9.21
+  (`--without-stoken`, with the recorded
+  `Packaging/windows/patches/openconnect-9.21-mingw14-sec-api.patch`) from
+  hash-pinned source inputs, verified Wintun 0.14.1 byte for byte, confirmed
+  all six VPN protocols (`anyconnect`, `nc`, `gp`, `pulse`, `f5`, `fortinet`)
+  and all 19 `openconnect_*` exports used by `openconnect_shim_win32.c`, and
+  mapped the full 21-DLL transitive closure to 15 exact MSYS2 package versions,
+  their `repo.msys2.org/mingw/sources/*.src.tar.zst` URLs and license texts.
+  Next step: pin those 15 MSYS2 binary/source packages (and download/verify
+  their `.src.tar.zst` archives), switch `prepare_dependencies.ps1` and
+  `openconnect.def` to the controlled source build, and verify compatibility on
+  Windows 11 x64 before clearing Windows binary distribution.
+- Include all applicable original notices (see [Swift 6.4.4 notice manifest](../licenses/swift-6.4.4/README.md) for the Windows toolchain commit-pinned notices, whose 17 files match `licenses/swift-6.4.3/` byte for byte) and the complete reviewed
   `third-party-sources-windows-x64.tar.xz` alongside the MSI. Verify runtime
   imports, certificate authentication and installation/upgrade on a dedicated
   Windows x64 system with the separately installed Microsoft Redistributable.

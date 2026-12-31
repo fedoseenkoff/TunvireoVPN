@@ -52,12 +52,16 @@ if ($missing.Count) {
     if (-not (Test-Path $sevenZipPath)) { throw "7-Zip is required to extract the verified installer" }
     $extract = Join-Path $cache ([guid]::NewGuid().ToString())
     New-Item -ItemType Directory $extract | Out-Null
-    & $sevenZipPath e $InstallerPath "-o$extract" @installerDlls -y | Out-Host
-    if ($LASTEXITCODE) { throw "Dependency extraction failed" }
-    foreach ($name in $installerDlls) {
-        if (-not (Test-DependencyHash "$extract/$name" $expected[$name])) { throw "Unexpected hash for extracted $name" }
+    try {
+        & $sevenZipPath e $InstallerPath "-o$extract" @installerDlls -y | Out-Host
+        if ($LASTEXITCODE) { throw "Dependency extraction failed" }
+        foreach ($name in $installerDlls) {
+            if (-not (Test-DependencyHash "$extract/$name" $expected[$name])) { throw "Unexpected hash for extracted $name" }
+        }
+        foreach ($name in $installerDlls) { Copy-Item -LiteralPath "$extract/$name" -Destination "$vendor/bin/$name" -Force }
+    } finally {
+        Remove-Item -LiteralPath $extract -Recurse -Force -ErrorAction SilentlyContinue
     }
-    foreach ($name in $installerDlls) { Copy-Item -LiteralPath "$extract/$name" -Destination "$vendor/bin/$name" -Force }
 }
 $headerHash = "72E540494E210B2A31E697CFF97E5F0F1BEA5CB1D7F4A146732DA984335F8CBF"
 if (-not (Test-DependencyHash "$vendor/include/openconnect.h" $headerHash)) {
@@ -82,17 +86,25 @@ Copy-Item "$PSScriptRoot/dependencies/distributor-LICENSE.txt" "$vendor/LICENSE.
 Copy-Item $manifest "$vendor/SHA256SUMS.txt" -Force
 # Wintun is redistributed under its official prebuilt binary license. Obtain
 # the original signed DLL separately from the verified release archive.
-if (-not $WintunArchivePath) { $WintunArchivePath = Join-Path $cache "wintun-0.14.1.zip" }
-Get-VerifiedDownload $WintunArchivePath @(
-    "https://www.wintun.net/builds/wintun-0.14.1.zip"
-    "https://pkgs.netbird.io/wintun/wintun-0.14.1.zip"
-) "07C256185D6EE3652E09FA55C0B673E2624B565E02C4B9091C79CA7D2F24EF51"
-$wintunExtract = Join-Path $cache ([guid]::NewGuid().ToString())
-Expand-Archive -LiteralPath $WintunArchivePath -DestinationPath $wintunExtract
-$wintunDll = Join-Path $wintunExtract "wintun/bin/amd64/wintun.dll"
-if (-not (Test-DependencyHash $wintunDll $expected["wintun.dll"])) { throw "Unexpected official Wintun DLL hash" }
-Copy-Item -LiteralPath $wintunDll -Destination "$vendor/bin/wintun.dll" -Force
-Copy-Item -LiteralPath $wintunDll -Destination "$root/Vendor/windows/wintun/wintun.dll" -Force
+$wintunTargetBin = "$vendor/bin/wintun.dll"
+$wintunTargetCopy = "$root/Vendor/windows/wintun/wintun.dll"
+if (-not (Test-DependencyHash $wintunTargetBin $expected["wintun.dll"]) -or -not (Test-DependencyHash $wintunTargetCopy $expected["wintun.dll"])) {
+    if (-not $WintunArchivePath) { $WintunArchivePath = Join-Path $cache "wintun-0.14.1.zip" }
+    Get-VerifiedDownload $WintunArchivePath @(
+        "https://www.wintun.net/builds/wintun-0.14.1.zip"
+        "https://pkgs.netbird.io/wintun/wintun-0.14.1.zip"
+    ) "07C256185D6EE3652E09FA55C0B673E2624B565E02C4B9091C79CA7D2F24EF51"
+    $wintunExtract = Join-Path $cache ([guid]::NewGuid().ToString())
+    try {
+        Expand-Archive -LiteralPath $WintunArchivePath -DestinationPath $wintunExtract
+        $wintunDll = Join-Path $wintunExtract "wintun/bin/amd64/wintun.dll"
+        if (-not (Test-DependencyHash $wintunDll $expected["wintun.dll"])) { throw "Unexpected official Wintun DLL hash" }
+        Copy-Item -LiteralPath $wintunDll -Destination $wintunTargetBin -Force
+        Copy-Item -LiteralPath $wintunDll -Destination $wintunTargetCopy -Force
+    } finally {
+        Remove-Item -LiteralPath $wintunExtract -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
 $definition = Join-Path $PSScriptRoot "dependencies/openconnect.def"
 if (-not (Test-Path "$vendor/lib/openconnect.lib")) {
     $lib = Get-Command lib.exe -ErrorAction SilentlyContinue

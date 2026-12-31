@@ -1,0 +1,25 @@
+# Swift 6.4.4 / ICU 76.1 upstream notices (Windows x64)
+
+The Windows x64 CI run `52988292481` used Swift `6.4.4` (`swift-6.4.4-RELEASE`). Every upstream license and notice file below was verified against the immutable `swift-6.4.4-RELEASE` tag commit (or the pinned version in `utils/update_checkout/update-checkout-config.json` at `92e53ed5986f`) and matches the corresponding file in [../swift-6.4.3/](../swift-6.4.3/README.md) byte for byte (identical SHA-256).
+
+| File (in `../swift-6.4.3/`) | Source (`swift-6.4.4-RELEASE`) | SHA-256 |
+|---|---|---|
+| `Swift-LICENSE.txt` | [swiftlang/swift@92e53ed5986f](https://raw.githubusercontent.com/swiftlang/swift/92e53ed5986fdf5c873876b5fb2ea6e0e4143eda/LICENSE.txt) | `770af8291f708538d8ff885a0bbc4e045cd700531741c4f99528d435c14d7f55` |
+| `Corelibs-Foundation-LICENSE.txt` | [swiftlang/swift-corelibs-foundation@1d24f752ca11](https://raw.githubusercontent.com/swiftlang/swift-corelibs-foundation/1d24f752ca119132ccc983faaf7006da2af9cde3/LICENSE) | `0ca84095d1de77cad1a866ebbad28f8db98a0826c6055d92b0608c5baa1643e2` |
+| `Libdispatch-LICENSE.txt` | [swiftlang/swift-corelibs-libdispatch@024805abec6d](https://raw.githubusercontent.com/swiftlang/swift-corelibs-libdispatch/024805abec6daa9cdda569fd736b9c7686dfd735/LICENSE) | `0ca84095d1de77cad1a866ebbad28f8db98a0826c6055d92b0608c5baa1643e2` |
+| `Swift-Foundation-LICENSE.txt` | [swiftlang/swift-foundation@3b2296d9ed86](https://raw.githubusercontent.com/swiftlang/swift-foundation/3b2296d9ed86ccc4e653fe8190de568d75c94b47/LICENSE.md) | `2245a990b635558be210fb3eb4f8a6f7a49aebc0fefbf5859146a65ddc7ddcf3` |
+| `Swift-Foundation-NOTICE.txt` | [swiftlang/swift-foundation@3b2296d9ed86](https://raw.githubusercontent.com/swiftlang/swift-foundation/3b2296d9ed86ccc4e653fe8190de568d75c94b47/NOTICE.txt) | `c2e757911b86a76230099804831d8d847a865e88b5912171627492a7a49f0456` |
+| `Swift-Foundation-ICU-LICENSE.txt` | [swiftlang/swift-foundation-icu@f986d0728da0](https://raw.githubusercontent.com/swiftlang/swift-foundation-icu/f986d0728da0766cf81f371521b909d4a11681d2/LICENSE.md) | `2245a990b635558be210fb3eb4f8a6f7a49aebc0fefbf5859146a65ddc7ddcf3` |
+| `ICU-76.1-LICENSE.txt` | [unicode-org/icu@8eca245c7484](https://raw.githubusercontent.com/unicode-org/icu/8eca245c7484ac6cc179e3e5f7c1ea7680810f39/LICENSE) | `01edac20612b1e590c1c1cfb02b7218c6adc7b0a944eda7a1e03aeee10725aed` |
+| `BlocksRuntime-LICENSE.txt` | [swiftlang/swift-corelibs-blocksruntime@63319b62157c](https://raw.githubusercontent.com/swiftlang/swift-corelibs-blocksruntime/63319b62157ceb7642d91d42eac22b99555568f8/LICENSE) | `0ca84095d1de77cad1a866ebbad28f8db98a0826c6055d92b0608c5baa1643e2` |
+| `StringProcessing-LICENSE.txt` | [swiftlang/swift-experimental-string-processing@1aff0639198e](https://raw.githubusercontent.com/swiftlang/swift-experimental-string-processing/1aff0639198e4dd7845c16d24f9700f77b975609/LICENSE.txt) | `770af8291f708538d8ff885a0bbc4e045cd700531741c4f99528d435c14d7f55` |
+| `Collections-LICENSE.txt` | [apple/swift-collections@c11818f3cae0](https://raw.githubusercontent.com/apple/swift-collections/c11818f3cae0780656baa430b49e7f163f08dffd/LICENSE.txt) | `770af8291f708538d8ff885a0bbc4e045cd700531741c4f99528d435c14d7f55` |
+| `Atomics-LICENSE.txt` | [apple/swift-atomics@cd142fd2f64b](https://raw.githubusercontent.com/apple/swift-atomics/cd142fd2f64be2100422d658e7411e39489da985/LICENSE.txt) | `770af8291f708538d8ff885a0bbc4e045cd700531741c4f99528d435c14d7f55` |
+| `System-LICENSE.txt` | [apple/swift-system@61e4ca4b81b9](https://raw.githubusercontent.com/apple/swift-system/61e4ca4b81b9e09e2ec863b00c340eb13497dac6/LICENSE.txt) | `2245a990b635558be210fb3eb4f8a6f7a49aebc0fefbf5859146a65ddc7ddcf3` |
+| `Numerics-LICENSE.txt` | [apple/swift-numerics@0a5bc04095a6](https://raw.githubusercontent.com/apple/swift-numerics/0a5bc04095a675662cf24757cc0640aa2204253b/LICENSE.txt) | `770af8291f708538d8ff885a0bbc4e045cd700531741c4f99528d435c14d7f55` |
+| `Syntax-LICENSE.txt` | [swiftlang/swift-syntax@050f1a346fbb](https://raw.githubusercontent.com/swiftlang/swift-syntax/050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf/LICENSE.txt) | `770af8291f708538d8ff885a0bbc4e045cd700531741c4f99528d435c14d7f55` |
+| `Swift-UnicodeData-COPYRIGHT.txt` | [swiftlang/swift@92e53ed5986f](https://raw.githubusercontent.com/swiftlang/swift/92e53ed5986fdf5c873876b5fb2ea6e0e4143eda/utils/UnicodeData/COPYRIGHT.txt) | `a7dc1de7052d8122e9fa216a563885a8d90d07195610c94e95324838a06cfc6f` |
+| `LLVM-LICENSE.txt` | [swiftlang/llvm-project@b665d3e35c3c](https://raw.githubusercontent.com/swiftlang/llvm-project/b665d3e35c3c225c729256d26f44c187d9681a70/llvm/LICENSE.TXT) | `8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee` |
+| `CompilerRT-LICENSE.txt` | [swiftlang/llvm-project@b665d3e35c3c](https://raw.githubusercontent.com/swiftlang/llvm-project/b665d3e35c3c225c729256d26f44c187d9681a70/compiler-rt/LICENSE.TXT) | `1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d` |
+
+Complete correspondence to the shipped Windows Swift 6.4.4 runtime DLLs (including any notices shipped inside the official Windows installer) remains under review before clearing public binary publication.

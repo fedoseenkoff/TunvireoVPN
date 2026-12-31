@@ -190,6 +190,7 @@ struct CredentialPromptView: View {
 final class MacCredentialPromptPresenter {
     static let shared = MacCredentialPromptPresenter()
     private var activePanel: NSPanel?
+    private var activePanelDelegate: PanelCloseDelegate?
     private var activeContinuation: CheckedContinuation<CredentialPromptResponse?, Never>?
 
     func prompt(request: CredentialPromptRequest) async -> CredentialPromptResponse? {
@@ -216,9 +217,11 @@ final class MacCredentialPromptPresenter {
             panel.level = .floating
             panel.isReleasedWhenClosed = false
             panel.center()
-            panel.delegate = PanelCloseDelegate { [weak self] in
+            let closeDelegate = PanelCloseDelegate { [weak self] in
                 self?.finish(with: .cancelledResponse())
             }
+            self.activePanelDelegate = closeDelegate
+            panel.delegate = closeDelegate
             self.activePanel = panel
             NSApp.setActivationPolicy(.regular)
             NSApp.activate(ignoringOtherApps: true)
@@ -234,6 +237,7 @@ final class MacCredentialPromptPresenter {
         let panel = activePanel
         activePanel = nil
         panel?.delegate = nil
+        activePanelDelegate = nil
         panel?.orderOut(nil)
         panel?.close()
 
