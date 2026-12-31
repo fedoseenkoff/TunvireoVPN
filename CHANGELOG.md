@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.3
+
+- Publish verified corresponding-source archives (`third-party-sources-*.tar.xz`) for macOS arm64, Windows x64, Ubuntu amd64 and Ubuntu arm64.
+- Switch Windows dependency builds from OpenConnect-GUI extraction to a controlled MSYS2 source build (OpenConnect 9.21, GnuTLS 3.8.14, verified official Wintun 0.14.1, and 15 mapped MSYS2 packages).
+- Conclude verified SPDX license expressions in `SBOM.spdx.json` across all four release platforms.
+- Preserve upstream OpenConnect plain-text BSD notices, artwork provenance, and Swift 6.4.3/6.4.4 release notices.
+- Fix macOS credential prompt close delegate retention.
+
 ## 1.0.2
 
 - Secure temporary certificate file creation and cleanup against filesystem races.

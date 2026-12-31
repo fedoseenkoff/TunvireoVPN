@@ -266,7 +266,8 @@ jobs:
           TUNVIREO_SIGN_PFX_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: .\scripts\release_windows.ps1
       - name: Verify reviewed third-party sources
-        run: python3 scripts/check_binary_distribution.py --platform windows-x64 --inventory release-assets/windows-x64.spdx.json --output release-assets
+        shell: pwsh
+        run: python scripts/check_binary_distribution.py --platform windows-x64 --inventory release-assets/windows-x64.spdx.json --output release-assets
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-x64

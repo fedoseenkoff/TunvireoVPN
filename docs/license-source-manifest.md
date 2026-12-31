@@ -87,6 +87,18 @@ upstream authorization. The DLL hash list alone cannot identify its complete
 build inputs. Obtain that evidence from the original builder or replace the
 vendor binaries with a controlled source build and verify compatibility.
 
+## Release 1.0.3 approval
+
+On December 31, 2026, after maintainer verification of the private Draft test
+installers on macOS and Windows (`draft-test-1.0.2`), all four reviewed
+corresponding-source archives (`third-party-sources-macos-arm64.tar.xz`,
+`third-party-sources-windows-x64.tar.xz`,
+`third-party-sources-linux-amd64.tar.xz`,
+`third-party-sources-linux-arm64.tar.xz`) were published at immutable HTTPS URLs
+under tag `sources-v1.0.3`. Their SHA-256 checksums and exact per-dependency
+hashes from CI run `52999721936` are recorded in
+`docs/binary-distribution-status.json` for `approved_version: "1.0.3"`.
+
 ## Release completion
 
 - Identify exact dependency revisions, patches, build configuration and
