@@ -31,6 +31,8 @@ fetch gnutls.src.tar.zst 8de7a718d0182a34e2628eddb3fed31352275e6639eeab4a5d09599
 fetch openconnect-9.21.tar.gz 5b32369467db6e5f317aa1ed12cfcbb81ed00bdbc765450b6bfcbdc300944a58 \
     https://www.infradead.org/openconnect/download/openconnect-9.21.tar.gz \
     https://deb.debian.org/debian/pool/main/o/openconnect/openconnect_9.21.orig.tar.gz
+fetch stoken-0.93.tar.gz 102e2d112b275efcdc20ef438670e4f24f08870b9072a81fda316efcc38aef9c \
+    https://github.com/stoken-dev/stoken/archive/refs/tags/v0.93.tar.gz
 fetch wintun-0.14.1.zip 07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51 \
     https://www.wintun.net/builds/wintun-0.14.1.zip \
     https://pkgs.netbird.io/wintun/wintun-0.14.1.zip
@@ -56,6 +58,14 @@ export gl_cv_have_weak=no ac_cv_search___atomic_load_4=no
 make -j2
 make install
 cp config.log "$evidence/gnutls-config.log"
+cd "$work"
+tar -xzf stoken-0.93.tar.gz
+cd stoken-0.93
+./autogen.sh
+./configure --prefix="$work/prefix" --without-tomcrypt --without-gtk --with-nettle --disable-dependency-tracking
+make -j2
+make install
+cp config.log "$evidence/stoken-config.log"
 cd "$work"
 tar -xzf openconnect-9.21.tar.gz
 cp wintun-0.14.1.zip openconnect-9.21/

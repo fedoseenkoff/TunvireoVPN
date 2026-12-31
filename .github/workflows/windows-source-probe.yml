@@ -26,7 +26,7 @@ jobs:
             mingw-w64-x86_64-libtasn1 mingw-w64-x86_64-libunistring
             mingw-w64-x86_64-nettle mingw-w64-x86_64-p11-kit
             mingw-w64-x86_64-zlib mingw-w64-x86_64-zstd
-            mingw-w64-x86_64-libxml2 mingw-w64-x86_64-stoken mingw-w64-x86_64-lz4
+            mingw-w64-x86_64-libxml2 mingw-w64-x86_64-lz4
       - name: Build OpenConnect and GnuTLS from pinned source inputs
         shell: msys2 {0}
         run: bash Packaging/windows/build_source_probe.sh "$(mktemp -d)/source-build"
