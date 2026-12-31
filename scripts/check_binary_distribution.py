@@ -43,12 +43,14 @@ def verify_dependencies(platform, reviewed, inventory_path, provenance_path):
             continue
         if name in actual:
             raise SystemExit(f"Duplicate inventory entry: {name}")
-        if family == "macos":
+        if family in {"macos", "linux"}:
             # Relocation and signing change the staged hash. Match the exact
             # original library or script recorded before those operations.
             if provenance_path is None:
-                raise SystemExit("Missing macOS dependency provenance")
+                raise SystemExit("Missing dependency provenance")
             record = json.loads((provenance_path / "files" / (Path(name).name + ".json")).read_text())
+            if family == "linux" and not record.get("archive_sha256"):
+                raise SystemExit(f"Unverified Linux runtime: {name}")
             checksum = record["original_sha256"]
         else:
             checksum = next(c["checksumValue"] for c in entry["checksums"] if c["algorithm"] == "SHA256")

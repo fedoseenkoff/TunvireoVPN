@@ -17,3 +17,5 @@ If the upstream download is unavailable, supply the matching archives via -Insta
 Use a development VM for testing service installation and changes to VPN routing. Record failures from Windows application control rather than changing security settings automatically.
 
 For installation of the MSI, install the current Microsoft Visual C++ v14 Redistributable (x64) directly from [Microsoft](https://aka.ms/vc14/vc_redist.x64.exe). The MSI checks the minimum version derived from the Swift runtime used during the build. Microsoft runtime DLLs are excluded from the package.
+
+The dependency setup downloads the original Wintun 0.14.1 ZIP separately and verifies its SHA-256 and amd64 DLL hash. For an offline build, pass `-WintunArchivePath` in addition to the other cached inputs.

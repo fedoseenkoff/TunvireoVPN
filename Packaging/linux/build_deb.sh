@@ -14,6 +14,11 @@ ARCH="${ARCH:-$(dpkg --print-architecture)}"
 STAGE_DIR="${STAGE_DIR:-${REPO_ROOT}/build/deb/${PKG_NAME}_${PKG_VERSION}_${ARCH}}"
 OUT_DEB="${OUT_DEB:-${REPO_ROOT}/build/${PKG_NAME}_${PKG_VERSION}_${ARCH}.deb}"
 LIB_DEST_REL="usr/lib/tunvireo-vpn"
+PROVENANCE_DIR="${STAGE_DIR}/usr/share/doc/${PKG_NAME}/DependencyProvenance"
+receipt_args=()
+if [[ -n "${TUNVIREO_SWIFT_RECEIPT:-}" ]]; then
+    receipt_args=(--receipt "$TUNVIREO_SWIFT_RECEIPT")
+fi
 
 if [[ "$(uname -s)" != "Linux" ]]; then
     echo "Error: build_deb.sh must run on Linux." >&2
@@ -105,6 +110,7 @@ collect_transitive_libs() {
             if [[ -z "${seen[${base}]+x}" ]]; then
                 seen["${base}"]="${resolved}"
                 local dst="${STAGE_DIR}/${LIB_DEST_REL}/${base}"
+                python3 "${REPO_ROOT}/scripts/record_linux_dependency.py" "${resolved}" "${base}" "$PROVENANCE_DIR" "${receipt_args[@]}"
                 cp -L "${resolved}" "${dst}"
                 chmod 0755 "${dst}"
                 queue+=("${resolved}")

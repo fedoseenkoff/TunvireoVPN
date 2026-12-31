@@ -8,6 +8,8 @@ from unittest.mock import patch
 
 from check_binary_distribution import approved_review, verify_dependencies
 from fetch_homebrew_source_candidates import candidates
+from record_linux_dependency import record_dependency
+from package_licenses import digest
 
 
 class DistributionReviewTests(unittest.TestCase):
@@ -33,6 +35,27 @@ class DistributionReviewTests(unittest.TestCase):
             verify_dependencies("windows-x64", {"dependencies": {"example.dll": checksum}}, inventory, None)
             with self.assertRaises(SystemExit):
                 verify_dependencies("windows-x64", {"dependencies": {"example.dll": "2" * 64}}, inventory, None)
+
+    def test_linux_input_must_match_verified_toolchain(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            library = root / "usr/lib/swift/linux/example.so"
+            library.parent.mkdir(parents=True)
+            library.write_bytes(b"original library")
+            receipt = root / "tunvireo-swift-receipt.json"
+            checksum = digest(library, "sha256")
+            receipt.write_text(json.dumps({
+                "runtime_files": {library.name: checksum}, "version": "6.4.3",
+                "archive_sha256": "a" * 64
+            }))
+            destination = root / "provenance"
+            record_dependency(library, library.name, destination, receipt)
+            inventory = root / "sbom.json"
+            inventory.write_text(json.dumps({"files": [{"fileName": "./usr/lib/example.so"}]}))
+            verify_dependencies("linux-amd64", {"dependencies": {"usr/lib/example.so": checksum}}, inventory, destination)
+            library.write_bytes(b"changed library")
+            with self.assertRaises(SystemExit):
+                record_dependency(library, library.name, destination, receipt)
 
     def test_source_candidate_hash_and_mirror(self):
         checksum = "a" * 64

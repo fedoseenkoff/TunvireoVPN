@@ -137,11 +137,23 @@ recipients still need to be satisfied.
 - Seven upstream license and notice documents were captured from immutable
   Swift 6.4.3 and ICU 76.1 source commits. See the [version-specific notice
   inventory](../licenses/swift-6.4.3/README.md).
-- Pin and verify the official toolchain distribution for each architecture.
-  Match the staged runtime hashes to that toolchain and its component source
-  revisions, including the customized ICU fork, Unicode data and any embedded
-  components. Check all release-specific notices, include them in the package,
-  and assign the supported SPDX expressions for each library.
+- CI and the release workflow now use `Packaging/linux/prepare_swift.sh` to
+  select Swift 6.4.3 for Ubuntu 24.04, verify the upstream release signature
+  using the published Swift 6.x key fingerprint, and record the archive and
+  runtime SHA-256 values. The package builder checks each runtime before
+  changing RPATH. Its SBOM records the input hash and candidate source
+  components. Local toolchains without the receipt remain unverified.
+- Additional tagged notices and the Swift checkout configuration identified
+  BlocksRuntime, StringProcessing, Collections 1.1.6, Atomics 1.2.0, System
+  1.5.0, Numerics 1.0.2, Syntax and LLVM/CompilerRT. The twelve candidate
+  upstream source archives and their SHA-256 values are retained locally under
+  `build/source-candidates/swift-6.4.3-review-candidates.tar.xz`. The exact
+  per-binary license expression and complete source correspondence remain
+  subject to review, including the customized ICU and Unicode data.
+- `Packaging/linux/test_clean_install.sh` checks DEB dependencies,
+  installation, dynamic loader resolution and removal in an isolated Ubuntu
+  24.04 container. Service execution is suppressed. Full systemd helper and
+  VPN integration checks require a dedicated VM.
 - Complete the two reviewed source archives and confirm clean-system DEB
   installation before approving Ubuntu binary distribution.
 
@@ -157,10 +169,16 @@ recipients still need to be satisfied.
   files, against the actual future release build. Include the release-specific
   notices and exact Homebrew recipes, and publish the reviewed
   `third-party-sources-macos-arm64.tar.xz` alongside the DMG.
-- On a dedicated test Mac, build a compatible modified LGPL library, rebuild
-  Tunvireo VPN using `OPENCONNECT_PREFIX`, sign the app and helper consistently,
-  and verify helper registration and XPC health. Record the procedure and
-  results before approval.
+- A local isolated build on macOS arm64 used the verified OpenConnect 9.21
+  source archive. The version marker in `version.c` and `version.sh` was changed
+  to `v9.21-tunvireo-relink-test`. Configured with `--with-gnutls --without-openssl`,
+  built and installed it under a temporary prefix. Built the app from a separate
+  source checkout with `OPENCONNECT_PREFIX` pointing to that prefix, `BUILD_DMG=0`
+  and `SIGN_IDENTITY=-`. `codesign --verify --deep --strict` passed. `otool -L`
+  confirmed relative links to the bundled OpenConnect and GnuTLS dylibs, and
+  directly loading the signed replacement library returned the modified version
+  marker. This proves local rebuilding, linking and re-signing. Helper
+  registration, XPC health and live VPN checks still require a dedicated Mac.
 
 ### Windows x64
 
@@ -170,8 +188,19 @@ recipients still need to be satisfied.
   recording their exact historical versions. The original CI job trace was
   inaccessible. Eleven source candidates and build scripts are retained locally
   in `build/source-candidates/windows-review-candidates.tar.xz`.
-- Replace DLL extraction from the GUI installer with a reproducible build of
-  OpenConnect, GnuTLS and all required MinGW dependencies. Pin upstream source
+- The dependency setup now obtains Wintun 0.14.1 from its separately verified
+  ZIP. It no longer extracts Wintun from the GUI installer. The official URL
+  has a hash-pinned fallback mirror, and the archive and amd64 DLL are checked
+  against the published hashes before copying.
+- The manually triggered `Windows source dependency probe` builds OpenConnect
+  9.21 and GnuTLS 3.8.14 from hash-pinned source inputs in a dedicated MSYS2
+  runner. It preserves the package list, compiler version, recipe, configuration
+  logs and binary hashes as audit metadata. It tests the candidate library
+  dependencies and version without starting a VPN. The GnuTLS source package
+  includes MSYS2 patches. The remaining MinGW package versions and corresponding
+  source archives must be pinned and reviewed before replacing the production
+  dependency path. Replace DLL extraction from the GUI installer with the
+  verified source build only after compatibility tests succeed. Pin upstream source
   archives, MSYS2 package recipes, toolchain inputs, patches and configuration
   by version/commit and SHA-256. Build the matching MSVC import library from
   the resulting exports. Fetch the original Wintun 0.14.1 ZIP separately,

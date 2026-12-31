@@ -27,6 +27,34 @@ def digest(path, algorithm):
     return checksum.hexdigest()
 
 
+def linux_source_comment(stage, relative):
+    provenance = stage / "usr/share/doc/tunvireo-vpn/DependencyProvenance/files" / (Path(relative).name + ".json")
+    if not provenance.is_file():
+        return None
+    record = json.loads(provenance.read_text(encoding="utf-8"))
+    if record.get("toolchain_version") != "6.4.3":
+        return None
+    name = Path(relative).name
+    if name == "lib_FoundationICU.so":
+        sources = "swift-foundation-icu and ICU 76.1"
+    elif name.startswith("libFoundation"):
+        sources = "swift-corelibs-foundation, swift-foundation and their build dependencies"
+    elif name == "libBlocksRuntime.so":
+        sources = "swift-corelibs-blocksruntime"
+    elif name in {"libdispatch.so", "libswiftDispatch.so"}:
+        sources = "swift-corelibs-libdispatch and Swift"
+    elif name in {"libswift_RegexParser.so", "libswift_StringProcessing.so"}:
+        sources = "swift-experimental-string-processing and Swift"
+    elif name.startswith("libswift"):
+        sources = "Swift runtime"
+    else:
+        return None
+    return (f"Input matched the signature-verified Swift 6.4.3 toolchain; original SHA-256 "
+            f"{record['original_sha256']}. Candidate source components: {sources}. "
+            "See included licenses/swift-6.4.3 and DependencyProvenance. "
+            "Complete per-binary license conclusion remains under review.")
+
+
 def inventory(stage, platform, final_signed=False):
     files = []
     wintun_verified = False
@@ -48,7 +76,7 @@ def inventory(stage, platform, final_signed=False):
         if name == "wintun.dll" and sha256 == WINTUN_SHA256:
             license_id = "LicenseRef-Wintun-Prebuilt-0.14.1"
             wintun_verified = True
-        files.append({
+        entry = {
             "SPDXID": f"SPDXRef-File-{len(files) + 1}",
             "fileName": "./" + relative,
             "checksums": [
@@ -58,7 +86,12 @@ def inventory(stage, platform, final_signed=False):
             "licenseConcluded": license_id,
             "licenseInfoInFiles": ["NOASSERTION"],
             "copyrightText": copyright_text,
-        })
+        }
+        if platform == "linux":
+            comment = linux_source_comment(stage, relative)
+            if comment:
+                entry["comment"] = comment
+        files.append(entry)
     document = {
         "spdxVersion": "SPDX-2.3",
         "dataLicense": "CC0-1.0",

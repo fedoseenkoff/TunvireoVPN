@@ -70,8 +70,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            pkg-config patchelf libopenconnect-dev libgnutls28-dev \
+            pkg-config patchelf gnupg libopenconnect-dev libgnutls28-dev \
             libglib2.0-dev libpolkit-gobject-1-dev libsecret-1-dev libgtk-4-dev
+      - name: Install signature-verified Swift toolchain
+        run: bash Packaging/linux/prepare_swift.sh "$RUNNER_TEMP/tunvireo-swift"
       - name: Environment & toolchain
         run: |
           lsb_release -a || cat /etc/os-release
@@ -84,6 +86,8 @@ jobs:
           swift test -Xswiftc -strict-concurrency=complete
       - name: Build DEB package
         run: bash Packaging/linux/build_deb.sh
+      - name: Validate clean Ubuntu installation in a container
+        run: bash Packaging/linux/test_clean_install.sh build/tunvireo-vpn_$(cat VERSION)_$(dpkg --print-architecture).deb
       - name: Save audit metadata (binary distribution suspended)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -92,6 +96,7 @@ jobs:
           path: |
             build/deb/*/usr/share/doc/tunvireo-vpn/SBOM.spdx.json
             build/deb/*/usr/share/doc/tunvireo-vpn/swift-version.txt
+            build/deb/*/usr/share/doc/tunvireo-vpn/DependencyProvenance/
 
   ubuntu-arm64:
     name: Ubuntu (arm64)
@@ -107,8 +112,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            pkg-config patchelf libopenconnect-dev libgnutls28-dev \
+            pkg-config patchelf gnupg libopenconnect-dev libgnutls28-dev \
             libglib2.0-dev libpolkit-gobject-1-dev libsecret-1-dev libgtk-4-dev
+      - name: Install signature-verified Swift toolchain
+        run: bash Packaging/linux/prepare_swift.sh "$RUNNER_TEMP/tunvireo-swift"
       - name: Environment & toolchain
         run: |
           lsb_release -a || cat /etc/os-release
@@ -121,6 +128,8 @@ jobs:
           swift test -Xswiftc -strict-concurrency=complete
       - name: Build DEB package
         run: bash Packaging/linux/build_deb.sh
+      - name: Validate clean Ubuntu installation in a container
+        run: bash Packaging/linux/test_clean_install.sh build/tunvireo-vpn_$(cat VERSION)_$(dpkg --print-architecture).deb
       - name: Save audit metadata (binary distribution suspended)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -129,6 +138,7 @@ jobs:
           path: |
             build/deb/*/usr/share/doc/tunvireo-vpn/SBOM.spdx.json
             build/deb/*/usr/share/doc/tunvireo-vpn/swift-version.txt
+            build/deb/*/usr/share/doc/tunvireo-vpn/DependencyProvenance/
 
   windows-x64:
     name: Windows 11 (x64)
