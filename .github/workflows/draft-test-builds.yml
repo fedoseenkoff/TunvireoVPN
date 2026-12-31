@@ -1,0 +1,274 @@
+name: Private Draft Test Builds
+
+on:
+  workflow_dispatch:
+    inputs:
+      draft_tag:
+        description: "Draft release tag name (defaults to draft-test-<VERSION>)"
+        required: false
+        default: ""
+      include_linux:
+        description: "Also build Ubuntu amd64 and arm64 DEB packages"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: draft-test-builds-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare-draft:
+    name: Prepare private Draft release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.setup.outputs.tag }}
+      version: ${{ steps.setup.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ensure Draft release exists and is NOT published
+        id: setup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          INPUT_TAG: ${{ inputs.draft_tag }}
+        run: |
+          set -euo pipefail
+          python3 scripts/check_release_metadata.py
+          version="$(tr -d '[:space:]' < VERSION)"
+          tag="${INPUT_TAG:-draft-test-${version}}"
+          if [[ ! "$tag" =~ ^draft-test-[A-Za-z0-9._-]+$ ]]; then
+            echo "Error: draft_tag must start with 'draft-test-' to prevent touching public release tags." >&2
+            exit 1
+          fi
+          if gh release view "$tag" --json isDraft >/dev/null 2>&1; then
+            is_draft="$(gh release view "$tag" --json isDraft --jq .isDraft)"
+            if [[ "$is_draft" != "true" ]]; then
+              echo "Error: release '$tag' is already published; refusing to upload test builds." >&2
+              exit 1
+            fi
+          else
+            gh release create "$tag" --draft --target "$GITHUB_SHA" \
+              --title "Tunvireo VPN ${version} — Private Draft Test Build (DO NOT PUBLISH)" \
+              --notes "Private maintainer-only test installers built from commit \`${GITHUB_SHA}\` for clean-VM and dedicated-Mac verification. Do NOT publish this draft; public releases go through \`release.yml\` after clearing \`docs/binary-distribution-status.json\`."
+          fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+  macos-arm64:
+    needs: prepare-draft
+    name: macOS (arm64) DMG -> Draft
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install OpenConnect
+        run: brew install openconnect
+      - name: Build & test (strict concurrency)
+        run: |
+          swift build -Xswiftc -strict-concurrency=complete
+          swift test -Xswiftc -strict-concurrency=complete
+      - name: Build macOS DMG
+        env:
+          MACOS_CERTIFICATE_BASE64: ""
+          REQUIRE_RELEASE_SIGNING: "false"
+        run: bash scripts/release_macos.sh
+      - name: Upload DMG and SPDX directly to private Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DRAFT_TAG: ${{ needs.prepare-draft.outputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh release view "$DRAFT_TAG" --json isDraft --jq .isDraft)" == "true" ]]
+          shasum -a 256 release-assets/TunvireoVPN-*.dmg > release-assets/macos-arm64.sha256
+          for attempt in 1 2 3; do
+            if gh release upload "$DRAFT_TAG" --clobber release-assets/*; then
+              exit 0
+            fi
+            echo "Upload attempt ${attempt} failed; retrying..." >&2
+            sleep $((attempt * 5))
+          done
+          echo "Error: failed to upload macOS assets after 3 attempts." >&2
+          exit 1
+
+  windows-x64:
+    needs: prepare-draft
+    name: Windows 11 (x64) MSI -> Draft
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare Windows toolchain
+        shell: pwsh
+        run: |
+          if (-not (Get-Command swift -ErrorAction SilentlyContinue)) {
+            winget install --id Swift.Toolchain --exact --version 6.4.4 --source winget --accept-package-agreements --accept-source-agreements --silent
+            if ($LASTEXITCODE) { throw "Swift installation failed" }
+          }
+          $env:Path += ";" + [Environment]::GetEnvironmentVariable("Path","User") + ";" + [Environment]::GetEnvironmentVariable("Path","Machine")
+          $swift = Get-Command swift -ErrorAction Stop
+          Split-Path $swift.Source | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          $sdk = [Environment]::GetEnvironmentVariable("SDKROOT","User")
+          if ($sdk) { "SDKROOT=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
+          $wixDir = Join-Path $env:RUNNER_TEMP "wix"
+          dotnet tool install --tool-path $wixDir wix --version 5.0.2
+          if ($LASTEXITCODE) { throw "WiX installation failed" }
+          $wixDir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - name: Install WiX UI extension
+        shell: pwsh
+        run: wix extension add --global WixToolset.UI.wixext/5.0.2
+      - name: Cache controlled Windows OpenConnect/GnuTLS source build
+        id: win-deps-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            Vendor/windows/openconnect
+            Vendor/windows/wintun
+          key: windows-openconnect-src-v1-${{ hashFiles('Packaging/windows/build_source_probe.sh', 'Packaging/windows/patches/**', 'Packaging/windows/dependencies/openconnect.def') }}
+      - name: Setup MSYS2 MINGW64 for controlled source build
+        if: steps.win-deps-cache.outputs.cache-hit != 'true'
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            base-devel git curl unzip mingw-w64-x86_64-toolchain
+            mingw-w64-x86_64-pkgconf mingw-w64-x86_64-autotools
+            mingw-w64-x86_64-brotli mingw-w64-x86_64-gettext-tools
+            mingw-w64-x86_64-gmp mingw-w64-x86_64-libidn2
+            mingw-w64-x86_64-libtasn1 mingw-w64-x86_64-libunistring
+            mingw-w64-x86_64-nettle mingw-w64-x86_64-p11-kit
+            mingw-w64-x86_64-zlib mingw-w64-x86_64-zstd
+            mingw-w64-x86_64-libxml2 mingw-w64-x86_64-lz4
+      - name: Build Windows OpenConnect, GnuTLS and verified Wintun from source
+        if: steps.win-deps-cache.outputs.cache-hit != 'true'
+        shell: msys2 {0}
+        run: bash Packaging/windows/build_source_probe.sh --vendor-dir Vendor/windows "$(mktemp -d)/source-build"
+      - name: Verify and prepare dependencies
+        shell: pwsh
+        run: .\Packaging\windows\prepare_dependencies.ps1
+      - name: Build release Windows binaries & MSI
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE_BASE64: ""
+          REQUIRE_RELEASE_SIGNING: "false"
+        run: .\scripts\release_windows.ps1
+      - name: Upload MSI and SPDX directly to private Draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DRAFT_TAG: ${{ needs.prepare-draft.outputs.tag }}
+        run: |
+          $isDraft = (gh release view $env:DRAFT_TAG --json isDraft --jq .isDraft).Trim()
+          if ($isDraft -ne "true") { throw "Target release is not a draft" }
+          Copy-Item build/windows/SHA256SUMS.txt release-assets/windows-x64.sha256
+          $files = Get-ChildItem release-assets -File | ForEach-Object { $_.FullName }
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            gh release upload $env:DRAFT_TAG --clobber @files
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Write-Warning "Upload attempt $attempt failed; retrying..."
+            Start-Sleep -Seconds ($attempt * 5)
+          }
+          throw "Draft release upload failed after 3 attempts"
+
+  ubuntu-amd64:
+    needs: prepare-draft
+    if: ${{ inputs.include_linux }}
+    name: Ubuntu (amd64) DEB -> Draft
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config patchelf gnupg libopenconnect-dev libgnutls28-dev \
+            libglib2.0-dev libpolkit-gobject-1-dev libsecret-1-dev libgtk-4-dev
+      - name: Install signature-verified Swift toolchain
+        run: bash Packaging/linux/prepare_swift.sh "$RUNNER_TEMP/tunvireo-swift"
+      - name: Build DEB package
+        run: bash Packaging/linux/build_deb.sh
+      - name: Prepare DEB assets
+        env:
+          RELEASE_GPG_KEY_BASE64: ""
+          REQUIRE_RELEASE_SIGNING: "false"
+        run: bash scripts/release_linux.sh
+      - name: Upload DEB and SPDX directly to private Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DRAFT_TAG: ${{ needs.prepare-draft.outputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh release view "$DRAFT_TAG" --json isDraft --jq .isDraft)" == "true" ]]
+          for attempt in 1 2 3; do
+            if gh release upload "$DRAFT_TAG" --clobber release-assets/*; then
+              exit 0
+            fi
+            echo "Upload attempt ${attempt} failed; retrying..." >&2
+            sleep $((attempt * 5))
+          done
+          echo "Error: failed to upload Ubuntu amd64 assets after 3 attempts." >&2
+          exit 1
+
+  ubuntu-arm64:
+    needs: prepare-draft
+    if: ${{ inputs.include_linux }}
+    name: Ubuntu (arm64) DEB -> Draft
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config patchelf gnupg libopenconnect-dev libgnutls28-dev \
+            libglib2.0-dev libpolkit-gobject-1-dev libsecret-1-dev libgtk-4-dev
+      - name: Install signature-verified Swift toolchain
+        run: bash Packaging/linux/prepare_swift.sh "$RUNNER_TEMP/tunvireo-swift"
+      - name: Build DEB package
+        run: bash Packaging/linux/build_deb.sh
+      - name: Prepare DEB assets
+        env:
+          RELEASE_GPG_KEY_BASE64: ""
+          REQUIRE_RELEASE_SIGNING: "false"
+        run: bash scripts/release_linux.sh
+      - name: Upload DEB and SPDX directly to private Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DRAFT_TAG: ${{ needs.prepare-draft.outputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh release view "$DRAFT_TAG" --json isDraft --jq .isDraft)" == "true" ]]
+          for attempt in 1 2 3; do
+            if gh release upload "$DRAFT_TAG" --clobber release-assets/*; then
+              exit 0
+            fi
+            echo "Upload attempt ${attempt} failed; retrying..." >&2
+            sleep $((attempt * 5))
+          done
+          echo "Error: failed to upload Ubuntu arm64 assets after 3 attempts." >&2
+          exit 1
