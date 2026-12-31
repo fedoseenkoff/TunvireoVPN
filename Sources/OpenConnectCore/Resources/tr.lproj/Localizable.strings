@@ -332,8 +332,8 @@
 "win.diag.header" = "Hizmet ve ağ tanılaması";
 "win.routing.serverPriority" = "Sunucu ağları Tunvireo VPN üzerinden yönlendirilir. Diğer hedefler mevcut rotalarını korur. Rotalar bağlantıdan sonra doğrulanır.";
 "win.routing.priorityConflict" = "Tunvireo VPN, %@ için kullanılan rotayı doğrulayamadı. Rota çakışmasını giderip yeniden deneyin.";
-"win.error.helperNotInstalled" = "TunvireoVPNService yüklü değil. Hizmeti yüklemek için TunvireoVPN-1.0.1-x64.msi dosyasını çalıştırın ve uygulamayı Başlat Menüsü'nden açın.";
-"win.error.helperStopped" = "TunvireoVPNService durdurulmuş. services.msc içinden başlatın veya TunvireoVPN-1.0.1-x64.msi dosyasını yeniden yükleyin.";
+"win.error.helperNotInstalled" = "TunvireoVPNService yüklü değil. Tunvireo VPN MSI yükleyicisini çalıştırın ve ardından uygulamayı Başlat menüsünden açın.";
+"win.error.helperStopped" = "TunvireoVPNService durdurulmuş. Hizmeti services.msc üzerinden başlatın veya Tunvireo VPN MSI yükleyicisini yeniden çalıştırın.";
 "win.error.helperUnavailable" = "TunvireoVPNService kullanılamıyor (%@).";
 "cert.source.label" = "İstemci sertifikası kaynağı";
 "cert.source.none" = "İstemci sertifikası yok";

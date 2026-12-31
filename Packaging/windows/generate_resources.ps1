@@ -1,7 +1,6 @@
 ﻿#Requires -Version 5.1
 param(
-    [switch]$Force,
-    [string]$Version = ""
+    [switch]$Force
 )
 
 Set-StrictMode -Version Latest
@@ -9,11 +8,9 @@ $ErrorActionPreference = "Stop"
 
 $scriptDir = $PSScriptRoot
 $repoRoot = Resolve-Path (Join-Path $scriptDir "..\..")
-if (-not $Version) {
-    $verFile = Join-Path $repoRoot "VERSION"
-    $baseVer = if (Test-Path $verFile) { (Get-Content -Raw $verFile).Trim() } else { "1.0.0" }
-    $Version = "$baseVer.0"
-}
+$baseVer = (Get-Content -Raw (Join-Path $repoRoot "VERSION")).Trim()
+if ($baseVer -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw "Invalid VERSION" }
+$Version = "$baseVer.0"
 $vParts = $Version.Split('.')
 while ($vParts.Count -lt 4) { $vParts += "0" }
 $verDot = "$($vParts[0]).$($vParts[1]).$($vParts[2]).$($vParts[3])"

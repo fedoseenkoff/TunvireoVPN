@@ -332,8 +332,8 @@
 "win.diag.header" = "Service & network diagnostics";
 "win.routing.serverPriority" = "Server networks are routed through Tunvireo VPN. Other destinations keep their existing routes. Routes are verified after connection.";
 "win.routing.priorityConflict" = "Tunvireo VPN could not confirm the path for %@. Resolve the competing route and retry.";
-"win.error.helperNotInstalled" = "TunvireoVPNService is not installed. Run TunvireoVPN-1.0.1-x64.msi to install the service, then launch the app from the Start Menu.";
-"win.error.helperStopped" = "TunvireoVPNService is stopped. Start it in services.msc or reinstall TunvireoVPN-1.0.1-x64.msi.";
+"win.error.helperNotInstalled" = "TunvireoVPNService is not installed. Run the Tunvireo VPN MSI installer, then launch the app from the Start Menu.";
+"win.error.helperStopped" = "TunvireoVPNService is stopped. Start it in services.msc or reinstall Tunvireo VPN using its MSI installer.";
 "win.error.helperUnavailable" = "TunvireoVPNService is unavailable (%@).";
 "cert.source.label" = "Client certificate source";
 "cert.source.none" = "No client certificate";

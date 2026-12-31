@@ -34,15 +34,12 @@ if [[ ! -f "${APP_EXEC}" ]]; then
     exit 1
 fi
 
-if [[ -z "${APP_VERSION:-}" ]]; then
-    if [[ -f "${INFO_PLIST}" && -x /usr/libexec/PlistBuddy ]]; then
-        APP_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "${INFO_PLIST}" 2>/dev/null || true)"
-    fi
+# Name the DMG using the version of the already-built, signed application.
+APP_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "${INFO_PLIST}")"
+if [[ ! "${APP_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "Error: invalid application version in Info.plist." >&2
+    exit 1
 fi
-if [[ -z "${APP_VERSION:-}" && -f "${REPO_ROOT}/VERSION" ]]; then
-    APP_VERSION="$(tr -d '[:space:]' < "${REPO_ROOT}/VERSION")"
-fi
-APP_VERSION="${APP_VERSION:-1.0.0}"
 
 ARCH_LIST="$(lipo -archs "${APP_EXEC}" | xargs)"
 ARCH_COUNT="$(wc -w <<< "${ARCH_LIST}" | tr -d '[:space:]')"

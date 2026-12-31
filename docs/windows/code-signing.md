@@ -34,7 +34,7 @@
 signtool.exe sign /v /fd SHA256 /tr http://timestamp.acs.microsoft.com /td SHA256 `
   /dlib "C:\path\to\Azure.CodeSigning.Dlib.dll" `
   /dmdf "C:\path\to\metadata.json" `
-  build\windows\TunvireoVPN-1.0.0-x64.msi
+  "build\windows\TunvireoVPN-$((Get-Content -Raw VERSION).Trim())-x64.msi"
 ```
 
 То же самое применяется к `TunvireoVPNWindows.exe` и `TunvireoVPNWindowsHelper.exe` перед упаковкой.
@@ -102,8 +102,8 @@ pwsh -NoProfile -File Packaging/windows/build.ps1 `
 ## Проверка подписи
 
 ```powershell
-signtool.exe verify /pa /v build\windows\TunvireoVPN-1.0.0-x64.msi
-Get-AuthenticodeSignature build\windows\TunvireoVPN-1.0.0-x64.msi | Format-List Status, StatusMessage, SignerCertificate
+signtool.exe verify /pa /v "build\windows\TunvireoVPN-$((Get-Content -Raw VERSION).Trim())-x64.msi"
+Get-AuthenticodeSignature "build\windows\TunvireoVPN-$((Get-Content -Raw VERSION).Trim())-x64.msi" | Format-List Status, StatusMessage, SignerCertificate
 ```
 
 ## Другие платформы (кратко)

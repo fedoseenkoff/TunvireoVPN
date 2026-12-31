@@ -332,8 +332,8 @@
 "win.diag.header" = "服务与网络诊断";
 "win.routing.serverPriority" = "服务器网络通过 Tunvireo VPN 路由，其余目的地保持原有路由。连接后将验证路由。";
 "win.routing.priorityConflict" = "Tunvireo VPN 无法确认通往 %@ 的路由。请解决路由冲突后重试。";
-"win.error.helperNotInstalled" = "未安装 TunvireoVPNService。请运行 TunvireoVPN-1.0.1-x64.msi 安装服务，然后从“开始”菜单启动应用。";
-"win.error.helperStopped" = "TunvireoVPNService 已停止。请在 services.msc 中启动它，或重新安装 TunvireoVPN-1.0.1-x64.msi。";
+"win.error.helperNotInstalled" = "未安装 TunvireoVPNService。请运行 Tunvireo VPN MSI 安装程序，然后从“开始”菜单启动应用。";
+"win.error.helperStopped" = "TunvireoVPNService 已停止。请在 services.msc 中启动该服务，或使用 MSI 安装程序重新安装 Tunvireo VPN。";
 "win.error.helperUnavailable" = "TunvireoVPNService 不可用 (%@)。";
 "cert.source.label" = "客户端证书来源";
 "cert.source.none" = "不使用客户端证书";

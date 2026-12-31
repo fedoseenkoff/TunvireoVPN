@@ -8,11 +8,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 PKG_NAME="tunvireo-vpn"
-DEFAULT_VERSION="1.0.0"
-if [[ -f "${REPO_ROOT}/VERSION" ]]; then
-    DEFAULT_VERSION="$(tr -d '[:space:]' < "${REPO_ROOT}/VERSION")"
-fi
-PKG_VERSION="${PKG_VERSION:-${DEFAULT_VERSION}}"
+python3 "${REPO_ROOT}/scripts/check_release_metadata.py"
+PKG_VERSION="$(tr -d '[:space:]' < "${REPO_ROOT}/VERSION")"
 ARCH="${ARCH:-$(dpkg --print-architecture)}"
 STAGE_DIR="${STAGE_DIR:-${REPO_ROOT}/build/deb/${PKG_NAME}_${PKG_VERSION}_${ARCH}}"
 OUT_DEB="${OUT_DEB:-${REPO_ROOT}/build/${PKG_NAME}_${PKG_VERSION}_${ARCH}.deb}"
@@ -275,7 +272,7 @@ chmod 0755 "${STAGE_DIR}/DEBIAN/postinst" "${STAGE_DIR}/DEBIAN/prerm" "${STAGE_D
 python3 "${REPO_ROOT}/scripts/package_licenses.py" --stage "${STAGE_DIR}" \
     --destination "${STAGE_DIR}/usr/share/doc/${PKG_NAME}" --platform linux
 mkdir -p "$(dirname "${OUT_DEB}")"
-printf '%s\n' "${PKG_VERSION}" > "${STAGE_DIR}/usr/share/tunvireo-vpn/Resources/AppVersion.txt"
+install -m 0644 "${REPO_ROOT}/VERSION" "${STAGE_DIR}/usr/share/tunvireo-vpn/Resources/VERSION"
 python3 "${REPO_ROOT}/scripts/verify_package.py" --stage "${STAGE_DIR}" \
     --legal "${STAGE_DIR}/usr/share/doc/${PKG_NAME}" --platform linux
 dpkg-deb --build --root-owner-group "${STAGE_DIR}" "${OUT_DEB}"

@@ -3,7 +3,7 @@ import XCTest
 @testable import OpenConnectCore
 
 final class ReleaseUpdateTests: XCTestCase {
-    private func release(version: String = "1.0.10", draft: Bool = false, prerelease: Bool = false,
+    private func release(version: String = "2.3.10", draft: Bool = false, prerelease: Bool = false,
                          platform: ReleaseUpdatePlatform = .macOS, url: String? = nil,
                          digest: String? = "sha256:" + String(repeating: "a", count: 64)) throws -> Data {
         let filename = platform.installerName(version: version)
@@ -19,21 +19,21 @@ final class ReleaseUpdateTests: XCTestCase {
 
     func testVersionComparisonAndPlatformSelection() throws {
         for platform in [ReleaseUpdatePlatform.macOS, .windows, .linuxAMD64, .linuxARM64] {
-            let update = try ReleaseUpdateClient.select(from: release(platform: platform), currentVersion: "1.0.9", platform: platform)
-            XCTAssertEqual(update?.version, "1.0.10")
-            XCTAssertEqual(update?.name, platform.installerName(version: "1.0.10"))
+            let update = try ReleaseUpdateClient.select(from: release(platform: platform), currentVersion: "2.3.9", platform: platform)
+            XCTAssertEqual(update?.version, "2.3.10")
+            XCTAssertEqual(update?.name, platform.installerName(version: "2.3.10"))
         }
-        XCTAssertNil(try ReleaseUpdateClient.select(from: release(version: "1.0.1"), currentVersion: "1.0.1", platform: .macOS))
-        XCTAssertNil(try ReleaseUpdateClient.select(from: release(version: "1.0.0"), currentVersion: "1.0.1", platform: .macOS))
-        XCTAssertNil(try ReleaseUpdateClient.select(from: release(prerelease: true), currentVersion: "1.0.0", platform: .macOS))
-        XCTAssertNil(try ReleaseUpdateClient.select(from: release(draft: true), currentVersion: "1.0.0", platform: .macOS))
+        XCTAssertNil(try ReleaseUpdateClient.select(from: release(version: "2.3.1"), currentVersion: "2.3.1", platform: .macOS))
+        XCTAssertNil(try ReleaseUpdateClient.select(from: release(version: "2.3.0"), currentVersion: "2.3.1", platform: .macOS))
+        XCTAssertNil(try ReleaseUpdateClient.select(from: release(prerelease: true), currentVersion: "2.3.0", platform: .macOS))
+        XCTAssertNil(try ReleaseUpdateClient.select(from: release(draft: true), currentVersion: "2.3.0", platform: .macOS))
     }
 
     func testRejectsUntrustedOrInvalidAsset() throws {
-        XCTAssertThrowsError(try ReleaseUpdateClient.select(from: release(url: "https://example.test/installer.dmg"), currentVersion: "1.0.0", platform: .macOS))
-        XCTAssertThrowsError(try ReleaseUpdateClient.select(from: release(digest: nil), currentVersion: "1.0.0", platform: .macOS))
-        XCTAssertThrowsError(try ReleaseUpdateClient.select(from: release(version: ["1.0.0", "1"].joined(separator: ".")), currentVersion: "1.0.0", platform: .macOS))
-        XCTAssertThrowsError(try ReleaseUpdateClient.select(from: release(), currentVersion: "1.0.0", platform: .windows))
+        XCTAssertThrowsError(try ReleaseUpdateClient.select(from: release(url: "https://example.test/installer.dmg"), currentVersion: "2.3.0", platform: .macOS))
+        XCTAssertThrowsError(try ReleaseUpdateClient.select(from: release(digest: nil), currentVersion: "2.3.0", platform: .macOS))
+        XCTAssertThrowsError(try ReleaseUpdateClient.select(from: release(version: ["2.3.0", "1"].joined(separator: ".")), currentVersion: "2.3.0", platform: .macOS))
+        XCTAssertThrowsError(try ReleaseUpdateClient.select(from: release(), currentVersion: "2.3.0", platform: .windows))
     }
 
     func testSHA256Vectors() {

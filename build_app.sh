@@ -251,15 +251,8 @@ for lproj in Sources/OpenConnectCore/Resources/ru.lproj Sources/OpenConnectCore/
     cp -R "${lproj}" "${RESOURCES_DIR}/"
 done
 
-APP_VERSION="${APP_VERSION:-}"
-if [ -z "${APP_VERSION}" ]; then
-    if [ -f "${SCRIPT_DIR}/VERSION" ]; then
-        APP_VERSION="$(tr -d '[:space:]' < "${SCRIPT_DIR}/VERSION")"
-    else
-        APP_VERSION="1.0.0"
-    fi
-fi
-BUILD_NUMBER="${BUILD_NUMBER:-1}"
+python3 scripts/check_release_metadata.py
+APP_VERSION="$(tr -d '[:space:]' < "${SCRIPT_DIR}/VERSION")"
 
 cat > "${CONTENTS_DIR}/Info.plist" << EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -293,7 +286,7 @@ cat > "${CONTENTS_DIR}/Info.plist" << EOF
     <key>CFBundleShortVersionString</key>
     <string>${APP_VERSION}</string>
     <key>CFBundleVersion</key>
-    <string>${BUILD_NUMBER}</string>
+    <string>${APP_VERSION}</string>
     <key>LSMinimumSystemVersion</key>
     <string>27.2</string>
     <key>LSUIElement</key>
@@ -356,6 +349,5 @@ echo "Done: $(pwd)/${BUNDLE_DIR}"
 
 if [ "${BUILD_DMG:-1}" = "1" ]; then
     SIGN_IDENTITY="${SIGN_ID}" \
-    APP_VERSION="${APP_VERSION}" \
         bash "${SCRIPT_DIR}/Packaging/macos/build_dmg.sh" "${SCRIPT_DIR}/${BUNDLE_DIR}"
 fi

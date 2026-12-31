@@ -4,8 +4,6 @@ param(
     [string]$Configuration = "Release",
     [ValidateSet("x64")]
     [string]$Architecture = "x64",
-    [string]$Version = "",
-    [int]$BuildNumber = 0,
     [string]$SignCertThumbprint = "",
     [string]$SignPfxPath = "",
     [string]$SignPfxPassword = "",
@@ -25,13 +23,11 @@ if (-not $env:SDKROOT) {
 }
 
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
-if (-not $Version) {
-    $verFile = Join-Path $repoRoot "VERSION"
-    $Version = if (Test-Path $verFile) { (Get-Content -Raw $verFile).Trim() } else { "1.0.0" }
-}
-$verParts = $Version.Split('.')
-while ($verParts.Count -lt 3) { $verParts += "0" }
-$msiVersion = "$($verParts[0]).$($verParts[1]).$($verParts[2]).$BuildNumber"
+& python (Join-Path $repoRoot "scripts/check_release_metadata.py")
+if ($LASTEXITCODE) { throw "Invalid release version" }
+$Version = (Get-Content -Raw (Join-Path $repoRoot "VERSION")).Trim()
+# PE version fields require four numbers; MSI uses the three-component VERSION.
+$resourceVersion = "$Version.0"
 $stageDir = Join-Path $repoRoot "build\windows\stage-$Configuration-$Architecture"
 $msiOut = Join-Path $repoRoot "build\windows\TunvireoVPN-$Version-$Architecture.msi"
 $wixCommand = Get-Command wix.exe -ErrorAction SilentlyContinue
@@ -128,12 +124,12 @@ try {
         (-not (Test-Path $helperResFile)) -or
         (-not (Test-Path $bannerBmp)) -or
         (-not (Test-Path $dialogBmp)) -or
-        ($currentStamp -ne $msiVersion) -or
+        ($currentStamp -ne $resourceVersion) -or
         ((Get-Item $srcIcon).LastWriteTimeUtc -gt (Get-Item $resFile).LastWriteTimeUtc) -or
         ((Get-Item $resScript).LastWriteTimeUtc -gt (Get-Item $resFile).LastWriteTimeUtc) -or
         ((Test-Path $verFile) -and ((Get-Item $verFile).LastWriteTimeUtc -gt (Get-Item $resFile).LastWriteTimeUtc))
     if ($needsRegen) {
-        Invoke-Checked "powershell.exe" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $resScript, "-Version", $msiVersion)
+        Invoke-Checked "powershell.exe" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $resScript)
     }
 
     Invoke-Checked "swift" @("build", "-c", $swiftCfg, "--product", "TunvireoVPNWindows", "-Xswiftc", "-strict-concurrency=complete")
@@ -192,7 +188,7 @@ try {
             Invoke-CodeSign (Join-Path $stageDir $name)
         }
     }
-    Set-Content -LiteralPath (Join-Path $stageDir "AppVersion.txt") -Value $Version -Encoding utf8NoBOM
+    Copy-Item -LiteralPath (Join-Path $repoRoot "VERSION") -Destination $stageDir
 
     Invoke-Checked "python" @((Join-Path $repoRoot "scripts\package_licenses.py"), "--stage", $stageDir, "--destination", (Join-Path $stageDir "Legal"), "--platform", "windows")
     Invoke-Checked "python" @((Join-Path $repoRoot "scripts\verify_package.py"), "--stage", $stageDir, "--legal", (Join-Path $stageDir "Legal"), "--platform", "windows")
@@ -213,7 +209,7 @@ try {
         "-d", "LicenseRtfPath=$licenseRtfPath",
         "-d", "BannerBmpPath=$bannerBmp",
         "-d", "DialogBmpPath=$dialogBmp",
-        "-d", "ProductVersion=$msiVersion",
+        "-d", "ProductVersion=$Version",
         "-o", $msiOut
     )
 

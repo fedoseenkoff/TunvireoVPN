@@ -2,6 +2,16 @@
 import PackageDescription
 import Foundation
 
+// The Core target uses the repository root so SwiftPM can bundle VERSION
+// directly. Limit discovery to the Core source tree and that one resource.
+let repositoryRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+let rootEntries = try FileManager.default.contentsOfDirectory(atPath: repositoryRoot.path)
+let sourceEntries = try FileManager.default.contentsOfDirectory(
+    atPath: repositoryRoot.appendingPathComponent("Sources").path
+)
+let coreExcludedPaths = rootEntries.filter { $0 != "VERSION" && $0 != "Sources" } +
+    sourceEntries.filter { $0 != "OpenConnectCore" }.map { "Sources/" + $0 }
+
 #if os(macOS)
 let packageDir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().path
 let vendorPrefix = packageDir + "/Vendor/libopenconnect"
@@ -70,9 +80,11 @@ let package = Package(
         ),
         .target(
             name: "OpenConnectCore",
-            path: "Sources/OpenConnectCore",
+            path: ".",
+            exclude: coreExcludedPaths,
             resources: [
-                .process("Resources")
+                .process("Sources/OpenConnectCore/Resources"),
+                .copy("VERSION")
             ],
             linkerSettings: [
                 .linkedFramework("Security")
@@ -191,9 +203,11 @@ let package = Package(
         ),
         .target(
             name: "OpenConnectCore",
-            path: "Sources/OpenConnectCore",
+            path: ".",
+            exclude: coreExcludedPaths,
             resources: [
-                .process("Resources")
+                .process("Sources/OpenConnectCore/Resources"),
+                .copy("VERSION")
             ]
         ),
         .target(
@@ -320,9 +334,11 @@ let package = Package(
         ),
         .target(
             name: "OpenConnectCore",
-            path: "Sources/OpenConnectCore",
+            path: ".",
+            exclude: coreExcludedPaths,
             resources: [
-                .process("Resources")
+                .process("Sources/OpenConnectCore/Resources"),
+                .copy("VERSION")
             ]
         ),
         .target(

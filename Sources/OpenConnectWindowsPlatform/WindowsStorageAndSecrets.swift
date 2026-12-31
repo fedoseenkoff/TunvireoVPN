@@ -636,6 +636,6 @@ public final class WindowsLoginItemService: LoginItemServiceProtocol, Sendable {
 
     public func setHelperDaemonEnabled(_ enabled: Bool) -> Result<ServiceRegistrationStatus, VPNError> {
         _ = enabled
-        return .failure(.helperUnavailable("Управление службой Windows выполняется через установщик MSI (TunvireoVPN-1.0.0-x64.msi) или services.msc."))
+        return .failure(.helperUnavailable("Управление службой Windows выполняется через MSI-установщик Tunvireo VPN или services.msc."))
     }
 }

@@ -332,8 +332,8 @@
 "win.diag.header" = "Диагностика службы и сети";
 "win.routing.serverPriority" = "Сети сервера направляются через Tunvireo VPN. Остальные назначения сохраняют прежние маршруты. Проверка выполняется после подключения.";
 "win.routing.priorityConflict" = "Не удалось подтвердить маршрут Tunvireo VPN для %@. Устраните конфликт маршрутов и повторите подключение.";
-"win.error.helperNotInstalled" = "Служба TunvireoVPNService не установлена. Установите приложение через TunvireoVPN-1.0.1-x64.msi и запустите его из меню «Пуск».";
-"win.error.helperStopped" = "Служба TunvireoVPNService остановлена. Запустите её в services.msc или переустановите TunvireoVPN-1.0.1-x64.msi.";
+"win.error.helperNotInstalled" = "Служба TunvireoVPNService не установлена. Запустите MSI-установщик Tunvireo VPN, затем откройте приложение из меню «Пуск».";
+"win.error.helperStopped" = "Служба TunvireoVPNService остановлена. Запустите её в services.msc или переустановите Tunvireo VPN через MSI-установщик.";
 "win.error.helperUnavailable" = "Служба TunvireoVPNService недоступна (%@).";
 "cert.source.label" = "Источник клиентского сертификата";
 "cert.source.none" = "Без клиентского сертификата";

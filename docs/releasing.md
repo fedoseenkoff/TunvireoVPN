@@ -1,6 +1,6 @@
 # Automated releases
 
-The Release workflow runs on a tag matching `VERSION`, for example `v1.0.0`.
+The Release workflow runs on a tag consisting of `v` followed by the value in `VERSION`.
 It runs the same tests and packaging commands as CI for macOS arm64, Windows
 x64, and Ubuntu amd64 and arm64. It uploads the four installers, SPDX
 inventories and SHA-256 checksums after every build succeeds.
@@ -45,12 +45,13 @@ is missing, set the Actions repository variable `REQUIRE_RELEASE_SIGNING` to
 
 ## Trigger
 
-Update VERSION and the matching AppVersion.txt, commit the version update
+Update only the root VERSION file, commit the version update
 and make sure CI passes. Then create and push the matching tag.
 
 ```bash
-git tag -a v1.0.0 -m "Tunvireo VPN 1.0.0"
-git push origin v1.0.0
+version="$(tr -d '[:space:]' < VERSION)"
+git tag -a "v$version" -m "Tunvireo VPN $version"
+git push origin "v$version"
 ```
 
 A tag must point to the intended reviewed source commit. If a release for the

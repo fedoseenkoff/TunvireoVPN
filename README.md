@@ -49,7 +49,7 @@ swift test -Xswiftc -strict-concurrency=complete
 bash Packaging/linux/build_deb.sh
 ```
 
-Install the generated DEB only on a test system using `sudo apt install ./build/tunvireo-vpn_1.0.1_amd64.deb` (adjust for the actual version and architecture). The package installs a systemd/D-Bus helper.
+Install the generated DEB only on a test system using `sudo apt install "./build/tunvireo-vpn_$(cat VERSION)_$(dpkg --print-architecture).deb"` (adjust for the actual version and architecture). The package installs a systemd/D-Bus helper.
 
 ### macOS (Apple Silicon)
 
@@ -70,7 +70,7 @@ Release macOS builds (`TunvireoVPN-<version>-arm64.dmg`) are signed with an **ad
 1. Download `TunvireoVPN-<version>-arm64.dmg` (and optionally `SHA256SUMS.txt`) from GitHub Releases. Verify the checksum if desired:
 
    ```sh
-   shasum -a 256 TunvireoVPN-1.0.1-arm64.dmg
+   shasum -a 256 TunvireoVPN-*-arm64.dmg
    ```
 
 2. Open the `.dmg` and drag **TunvireoVPN.app** into **Applications** (`/Applications`).

@@ -21,21 +21,26 @@ public enum AboutInformation {
         }
         #elseif os(Windows)
         if let directory = Bundle.main.executableURL?.deletingLastPathComponent() {
-            candidates.append(directory.appendingPathComponent("AppVersion.txt"))
+            candidates.append(directory.appendingPathComponent("VERSION"))
         }
         #else
         if let directory = Bundle.main.executableURL?.deletingLastPathComponent().deletingLastPathComponent() {
-            candidates.append(directory.appendingPathComponent("share/tunvireo-vpn/Resources/AppVersion.txt"))
+            candidates.append(directory.appendingPathComponent("share/tunvireo-vpn/Resources/VERSION"))
         }
         #endif
-        if let resource = Bundle.module.url(forResource: "AppVersion", withExtension: "txt") {
-            candidates.append(resource)
+        func readVersion(_ url: URL) -> String? {
+            guard let contents = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+            let version = contents.trimmingCharacters(in: .whitespacesAndNewlines)
+            return version.isEmpty ? nil : version
         }
         for url in candidates {
-            if let contents = try? String(contentsOf: url, encoding: .utf8) {
-                let version = contents.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !version.isEmpty { return version }
-            }
+            if let version = readVersion(url) { return version }
+        }
+        // Packaged Linux clients use the installed VERSION above and do not
+        // need the development SwiftPM resource bundle to be present.
+        if let resource = Bundle.module.url(forResource: "VERSION", withExtension: nil),
+           let version = readVersion(resource) {
+            return version
         }
         return "unknown"
     }()
