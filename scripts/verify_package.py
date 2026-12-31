@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from package_licenses import digest, inventory
+from source_bundle import verify_notices
 
 
 def main():
@@ -17,6 +18,7 @@ def main():
     legal = args.legal.resolve(strict=True)
     if not legal.is_relative_to(stage):
         parser.error("Legal directory must be inside the package")
+    verify_notices(legal)
     for name in ("LICENSE", "NOTICE", "third-party-licenses.md",
                  "license-source-manifest.md", "artwork-provenance.md",
                  "licenses/LGPL-2.1-only.txt", "licenses/OpenConnect-notices.txt"):

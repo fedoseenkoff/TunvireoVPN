@@ -25,7 +25,18 @@ fetch() {
     curl --fail --location --silent --show-error --retry 3 --max-time 900 \
         --proto '=https' --proto-redir '=https' --output "$2" "$1"
 }
-fetch https://swift.org/keys/release-key-swift-6.x.asc "$work/key.asc"
+# A CDN error page can arrive with HTTP 200. Retry only the download and
+# parsing, never accept a different signing key or bypass verification.
+for host in www.swift.org swift.org www.swift.org; do
+    if fetch "https://$host/keys/release-key-swift-6.x.asc" "$work/key.asc" &&
+       gpg --batch --show-keys "$work/key.asc" >/dev/null 2>&1; then
+        break
+    fi
+    echo "Invalid Swift release key response from $host" >&2
+    rm -f "$work/key.asc"
+    sleep 3
+done
+[[ -s "$work/key.asc" ]] || { echo "No readable Swift release key" >&2; exit 1; }
 gpg --batch --import "$work/key.asc"
 # Check the primary key, not merely a user ID or short key ID.
 actual="$(gpg --batch --with-colons --list-keys | awk -F: '$1 == "pub" {p=1; next} p && $1 == "fpr" {print $10; p=0}')"

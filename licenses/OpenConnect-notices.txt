@@ -1,10 +1,6 @@
-OpenConnect 9.12 — Additional BSD license notices
-
-Source: openconnect-9.12/www/licence.xml
-https://www.infradead.org/openconnect/download/openconnect-9.12.tar.gz
-
-Windows socketpair implementation
----------------------------------
+OpenConnect 9.21 — Additional BSD license notices
+Source: openconnect-9.21/www/licence.xml
+https://www.infradead.org/openconnect/download/openconnect-9.21.tar.gz
 
 Copyright 2007, 2010 by Nathan C. Myers <ncm@cantrip.org>
 Redistribution and use in source and binary forms, with or without modification,
@@ -29,9 +25,6 @@ TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; 
 BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
 CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY
 WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-GnuTLS TPMv2.0 support
-----------------------
 
 Copyright 2017-2018, Fraunhofer SIT sponsored by Infineon Technologies AG
 All rights reserved.
@@ -62,9 +55,6 @@ CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 THE POSSIBILITY OF SUCH DAMAGE.
 
-json-parser
------------
-
 Copyright (C) 2012, 2013 James McLaughlin et al.  All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -89,4 +79,3 @@ HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
 LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
 OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 SUCH DAMAGE.
-

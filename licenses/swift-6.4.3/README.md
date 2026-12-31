@@ -1,6 +1,6 @@
 # Swift 6.4.3 / ICU 76.1 upstream notices
 
-The Ubuntu amd64 and arm64 CI run 52979099533 used Swift 6.4.3. The five Swift repositories below resolve the `swift-6.4.3-RELEASE` tag to the listed immutable source commits. The Foundation ICU source header at that tag identifies ICU 76.1. The upstream ICU release license is included with its third-party notices. Review the customized Apple ICU fork and any additional notices against the actual toolchain distribution before clearing binary publication. These files identify upstream source notices for the recorded versions, and the complete distribution correspondence remains under review.
+The Ubuntu amd64 and arm64 CI run 52979099533 used Swift 6.4.3. The five Swift repositories below resolve the `swift-6.4.3-RELEASE` tag to the listed immutable source commits. The Foundation ICU source header at that tag identifies ICU 76.1. The upstream ICU release license is included with its third-party notices. The package also carries the notices from the signed Ubuntu toolchain under DependencyProvenance/toolchain-notices. The source index records the Foundation ICU fork.
 
 | File | Source | SHA-256 |
 |---|---|---|

@@ -1,11 +1,17 @@
 """Regression checks for the binary distribution evidence gate."""
 
+import check_binary_distribution as gate
+import hashlib
+import io
 import json
+import shutil
+import tarfile
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
+from source_bundle import ROOT, read_sources, verify_windows, verify_notices
 from check_binary_distribution import approved_review, verify_dependencies
 from fetch_homebrew_source_candidates import candidates
 from record_linux_dependency import record_dependency
@@ -13,6 +19,69 @@ from package_licenses import digest, inventory
 
 
 class DistributionReviewTests(unittest.TestCase):
+    def test_command_passes_checked_inputs_to_platform_assembler(self):
+        def download(command, check):
+            Path(command[command.index("--output") + 1]).write_bytes(b"input")
+
+        with tempfile.TemporaryDirectory() as work:
+            args = ["gate", "--platform", "windows-x64", "--inventory", "sbom",
+                    "--provenance", "proof", "--output", work]
+            review = {"source_url": "https://example.test", "source_sha256": hashlib.sha256(b"input").hexdigest()}
+            with patch("sys.argv", args), patch.object(gate, "approved_review", return_value={"windows-x64": review}), \
+                    patch.object(gate, "verify_dependencies"), patch.object(gate.subprocess, "run", download), \
+                    patch.object(gate, "assemble") as assemble:
+                gate.main()
+                self.assertEqual(assemble.call_args.args[:3], ("windows-x64", review, Path("proof")))
+                review["source_sha256"] = "0" * 64
+                with self.assertRaises(SystemExit):
+                    gate.main()
+                assemble.assert_called_once()
+
+    def test_source_bundle_rejects_missing_changed_duplicate_and_unsafe_files(self):
+        for names in (["src"], ["src", "patch", "src"], ["src", "../patch"], ["src", "patch"]):
+            with self.subTest(names=names), tempfile.TemporaryDirectory() as work:
+                root = Path(work)
+                archive = root / "test.tar.xz"
+                with tarfile.open(archive, "w:xz") as bundle:
+                    for name in names:
+                        member = tarfile.TarInfo("sources/" + name)
+                        member.size = 1
+                        bundle.addfile(member, io.BytesIO(b"x"))
+                expected = dict.fromkeys(("src", "patch"), hashlib.sha256(b"x").hexdigest())
+                if names == ["src", "patch"]:
+                    expected["patch"] = "0" * 64
+                with self.assertRaises(SystemExit):
+                    read_sources(archive, "sources/", expected, root)
+
+    def test_windows_rejects_provenance_from_another_build(self):
+        manifest = {"built_from_source": {"example": {"version": "1", "dlls": ["a.dll"],
+                    "spdx_license": "MIT", "source_sha256": "a"}},
+                    "msys2_transitive_packages": {}, "prebuilt_verified": {}}
+        reviewed = {"dependencies": {"a.dll": "b"}, "licenses": {"a.dll": "MIT"},
+                    "source_files": {"source.tar": "a"}}
+        dll = {"package": "example", "version": "1", "source_url": "https://example.test/source.tar",
+               "sha256": "b", "spdx_license": "MIT"}
+        with patch.object(Path, "read_text", return_value=json.dumps(manifest)):
+            verify_windows({"dlls": {"a.dll": dll}}, reviewed)
+            dll["sha256"] = "old"
+            with self.assertRaises(SystemExit):
+                verify_windows({"dlls": {"a.dll": dll}}, reviewed)
+
+    def test_missing_or_changed_p11_notice_blocks_package(self):
+        with tempfile.TemporaryDirectory() as work:
+            legal = Path(work)
+            shutil.copytree(ROOT / "licenses", legal / "licenses")
+            for name in ("NOTICE", "LICENSE"):
+                shutil.copy(ROOT / name, legal)
+            verify_notices(legal)
+            notice = legal / "licenses/p11-kit-0.26.6-COPYING.txt"
+            notice.write_text("generic template")
+            with self.assertRaises(SystemExit):
+                verify_notices(legal)
+            notice.unlink()
+            with self.assertRaises(SystemExit):
+                verify_notices(legal)
+
     def test_pending_review_blocks_release(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)

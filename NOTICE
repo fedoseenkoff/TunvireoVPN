@@ -11,7 +11,7 @@ notices for certain portions. See licenses/OpenConnect-notices.txt and
 licenses/LGPL-2.1-only.txt.
 
 See third-party-licenses.md and license-source-manifest.md for component
-attribution, source locations and the outstanding distribution checks.
+attribution, source locations and the distribution checks.
 The inventory SBOM.spdx.json identifies staged binaries by SHA-256.
 
 No affiliation with or endorsement by the vendors of compatible VPN

@@ -1,6 +1,12 @@
 # Automated releases
 
-Public binary publication is currently suspended after the dependency license review. The workflow checks `docs/binary-distribution-status.json` before building. Complete the corresponding-source and notice review documented in [license-source-manifest.md](license-source-manifest.md), assemble and publish the reviewed per-platform source bundles with the matching installers, and update the status for the specific version before resuming the release workflow. Populate `platforms` with entries for `macos-arm64`, `windows-x64`, `linux-amd64` and `linux-arm64`. Each entry must include the reviewed `source_url` (HTTPS), `source_sha256` (SHA-256 of the corresponding-source and notice archive in tar.xz format), and `dependencies` mapping staged relative paths (without `./`) to approved SHA-256 values for every third-party inventory entry. Use original input hashes from the macOS and Ubuntu provenance records and staged hashes on Windows. Clear unresolved findings only when the evidence has been reviewed. The workflow compares all dependency hashes before artifact upload and attaches the four verified source archives to the release. Notices required with a binary must also be included in the package. A changed dependency requires renewed review. CI continues to build packages and upload audit metadata.
+Review the [source manifest](license-source-manifest.md) before tagging.
+The approved version must equal VERSION and unresolved must be empty.
+Each platform pins its input tarball, source files, dependency hashes and
+SPDX conclusions in docs/binary-distribution-status.json. Also review the
+Homebrew recipes, Windows build inputs and Ubuntu toolchain digests.
+CI and Release both reconstruct and verify source archives from the
+reviewed inputs and the staged package. CI uploads only audit metadata.
 
 The Release workflow runs on a tag consisting of `v` followed by the value in `VERSION`.
 It runs the same tests and packaging commands as CI for macOS arm64, Windows

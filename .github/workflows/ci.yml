@@ -46,7 +46,9 @@ jobs:
           swift test -Xswiftc -strict-concurrency=complete
       - name: Build ad-hoc signed macOS app
         run: bash build_app.sh
-      - name: Save audit metadata (binary distribution suspended)
+      - name: Verify release sources and notices
+        run: python3 scripts/check_binary_distribution.py --platform macos-arm64 --inventory build/TunvireoVPN.app.spdx.json --provenance build/TunvireoVPN.app/Contents/Resources/Legal/DependencyProvenance --output build/review
+      - name: Save audit metadata
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-arm64
@@ -88,7 +90,9 @@ jobs:
         run: bash Packaging/linux/build_deb.sh
       - name: Validate clean Ubuntu installation in a container
         run: bash Packaging/linux/test_clean_install.sh build/tunvireo-vpn_$(cat VERSION)_$(dpkg --print-architecture).deb
-      - name: Save audit metadata (binary distribution suspended)
+      - name: Verify release sources and notices
+        run: python3 scripts/check_binary_distribution.py --platform linux-amd64 --inventory build/deb/tunvireo-vpn_$(cat VERSION)_amd64/usr/share/doc/tunvireo-vpn/SBOM.spdx.json --provenance build/deb/tunvireo-vpn_$(cat VERSION)_amd64/usr/share/doc/tunvireo-vpn/DependencyProvenance --output build/review
+      - name: Save audit metadata
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-${{ runner.arch }}
@@ -130,7 +134,9 @@ jobs:
         run: bash Packaging/linux/build_deb.sh
       - name: Validate clean Ubuntu installation in a container
         run: bash Packaging/linux/test_clean_install.sh build/tunvireo-vpn_$(cat VERSION)_$(dpkg --print-architecture).deb
-      - name: Save audit metadata (binary distribution suspended)
+      - name: Verify release sources and notices
+        run: python3 scripts/check_binary_distribution.py --platform linux-arm64 --inventory build/deb/tunvireo-vpn_$(cat VERSION)_arm64/usr/share/doc/tunvireo-vpn/SBOM.spdx.json --provenance build/deb/tunvireo-vpn_$(cat VERSION)_arm64/usr/share/doc/tunvireo-vpn/DependencyProvenance --output build/review
+      - name: Save audit metadata
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-${{ runner.arch }}
@@ -216,7 +222,9 @@ jobs:
         shell: pwsh
         run: |
           .\Packaging\windows\build.ps1 -Configuration Release -Architecture x64
-      - name: Save audit metadata (binary distribution suspended)
+      - name: Verify release sources and notices
+        run: python scripts/check_binary_distribution.py --platform windows-x64 --inventory build/windows/stage-Release-x64/Legal/SBOM.spdx.json --provenance build/windows/stage-Release-x64/Legal/DependencyProvenance --output build/review
+      - name: Save audit metadata
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-x64

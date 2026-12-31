@@ -5,7 +5,9 @@ import json
 from pathlib import Path
 import re
 import subprocess
-import tarfile
+import tempfile
+
+from source_bundle import assemble, require
 
 from package_licenses import APPLICATION_FILES, digest
 
@@ -28,6 +30,9 @@ def approved_review():
         if (not item["source_url"].startswith("https://")
                 or not re.fullmatch(r"[0-9a-f]{64}", item["source_sha256"])
                 or not item["dependencies"]
+                or not item["source_files"]
+                or set(item["licenses"]) != set(item["dependencies"])
+                or not all(re.fullmatch(r"[0-9a-f]{64}", h) for h in item["source_files"].values())
                 or not all(re.fullmatch(r"[0-9a-f]{64}", value) for value in item["dependencies"].values())):
             raise SystemExit(f"Invalid reviewed source evidence for {platform}")
     return evidence
@@ -41,6 +46,10 @@ def verify_dependencies(platform, reviewed, inventory_path, provenance_path):
         name = entry["fileName"].removeprefix("./")
         if name in APPLICATION_FILES[family]:
             continue
+        if "licenses" in reviewed:
+            require(entry.get("licenseConcluded") not in (None, "", "NONE", "NOASSERTION")
+                    and entry["licenseConcluded"] == reviewed["licenses"].get(name),
+                    f"Unexpected SPDX license: {name}")
         if name in actual:
             raise SystemExit(f"Duplicate inventory entry: {name}")
         if family in {"macos", "linux"}:
@@ -69,20 +78,19 @@ def main():
     evidence = approved_review()
     if not args.platform:
         return
-    if not args.inventory or not args.output:
-        parser.error("--platform requires --inventory and --output")
+    if not args.inventory or not args.output or not args.provenance:
+        parser.error("--platform requires --inventory, --provenance and --output")
     reviewed = evidence[args.platform]
     verify_dependencies(args.platform, reviewed, args.inventory, args.provenance)
     args.output.mkdir(parents=True, exist_ok=True)
     target = args.output / f"third-party-sources-{args.platform}.tar.xz"
-    subprocess.run(["curl", "--fail", "--location", "--proto", "=https", "--proto-redir", "=https",
-                    "--max-time", "600", "--output", str(target), reviewed["source_url"]], check=True)
-    if digest(target, "sha256") != reviewed["source_sha256"]:
-        target.unlink()
-        raise SystemExit(f"Source bundle checksum mismatch ({args.platform})")
-    with tarfile.open(target, "r:xz") as archive:
-        if not any(member.isfile() and member.size > 0 for member in archive):
-            raise SystemExit(f"Empty source archive ({args.platform})")
+    with tempfile.TemporaryDirectory() as work:
+        inputs = Path(work) / "inputs.tar.xz"
+        subprocess.run(["curl", "--fail", "--location", "--proto", "=https", "--proto-redir", "=https",
+                        "--retry", "3", "--max-time", "600", "--output", str(inputs), reviewed["source_url"]],
+                       check=True)
+        require(digest(inputs, "sha256") == reviewed["source_sha256"], f"Wrong source inputs: {args.platform}")
+        assemble(args.platform, reviewed, args.provenance, inputs, target)
     print(f"Verified reviewed dependency hashes and source archive: {args.platform}")
 
 

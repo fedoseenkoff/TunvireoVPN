@@ -1,7 +1,7 @@
 # Third-party library attribution
 
 The original Tunvireo VPN code is licensed under MIT (see repository LICENSE).
-See [source manifest and unresolved checks](license-source-manifest.md) for
+See [source manifest and verification steps](license-source-manifest.md) for
 the current evidence and requirements for public binary distribution.
 
 The About window uses the shared lists in `Sources/TunvireoVPNCore/Localization/AboutInformation.swift`.

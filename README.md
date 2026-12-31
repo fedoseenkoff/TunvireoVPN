@@ -2,7 +2,7 @@
 
 Native desktop VPN client for connecting to Cisco AnyConnect and other OpenConnect-compatible SSL VPN gateways, based on [OpenConnect](https://www.infradead.org/openconnect/), with a privileged local helper, profile management, secure credential storage, interactive credential and password-change prompts, Additional server failover, split DNS, flexible routing, and five UI languages (`en`, `ru`, `zh-Hans`, `tr`, `de`).
 
-**Release status.** Starting with **1.0.3**, public binary installers for macOS arm64, Windows x64, Ubuntu amd64 and Ubuntu arm64 are published together with verified corresponding-source archives (`third-party-sources-<platform>.tar.xz`), SPDX inventories and SHA-256 checksums. See [the redistribution manifest](docs/license-source-manifest.md) and [binary distribution status](docs/binary-distribution-status.json).
+**Release status.** Public binary installers for macOS arm64, Windows x64, Ubuntu amd64 and Ubuntu arm64 are published together with verified corresponding-source archives (`third-party-sources-<platform>.tar.xz`), SPDX inventories and SHA-256 checksums. See [the redistribution manifest](docs/license-source-manifest.md) and [binary distribution status](docs/binary-distribution-status.json).
 
 | Platform | Build status | Client certificates |
 |---|---|---|

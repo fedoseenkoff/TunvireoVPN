@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4
+
+- Generate source archives with the provenance and notices staged for each installer.
+- Check individual sources, patches, license expressions and build inputs in CI and Release.
+- Include p11-kit 0.26.6 attribution and refresh OpenConnect notices for 9.21.
+
 ## 1.0.3
 
 - Publish verified corresponding-source archives (`third-party-sources-*.tar.xz`) for macOS arm64, Windows x64, Ubuntu amd64 and Ubuntu arm64.

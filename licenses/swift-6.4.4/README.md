@@ -22,4 +22,4 @@ The Windows x64 CI run `52988292481` used Swift `6.4.4` (`swift-6.4.4-RELEASE`).
 | `LLVM-LICENSE.txt` | [swiftlang/llvm-project@b665d3e35c3c](https://raw.githubusercontent.com/swiftlang/llvm-project/b665d3e35c3c225c729256d26f44c187d9681a70/llvm/LICENSE.TXT) | `8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee` |
 | `CompilerRT-LICENSE.txt` | [swiftlang/llvm-project@b665d3e35c3c](https://raw.githubusercontent.com/swiftlang/llvm-project/b665d3e35c3c225c729256d26f44c187d9681a70/compiler-rt/LICENSE.TXT) | `1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d` |
 
-Complete correspondence to the shipped Windows Swift 6.4.4 runtime DLLs (including any notices shipped inside the official Windows installer) remains under review before clearing public binary publication.
+The Windows inventory pins the runtime DLL hashes. These references document upstream notices. They do not constitute an independent rebuild of the Windows toolchain.
