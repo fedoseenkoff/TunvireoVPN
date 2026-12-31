@@ -18,7 +18,7 @@ def candidates(recipe):
     # mirrors. Formula DSL, interpolated URLs and VCS resources need review.
     pattern = re.compile(
         r'^([ \t]*)url "(https://[^"\n]+)"[^\n]*\n'
-        r'((?:\1mirror "https://[^"\n]+"[^\n]*\n)*)'
+        r'((?:\1mirror "https?://[^"\n]+"[^\n]*\n)*)'
         r'\1sha256 "([0-9a-f]{64})"', re.MULTILINE
     )
     for match in pattern.finditer(recipe):

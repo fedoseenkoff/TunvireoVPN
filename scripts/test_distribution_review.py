@@ -36,7 +36,7 @@ class DistributionReviewTests(unittest.TestCase):
 
     def test_source_candidate_hash_and_mirror(self):
         checksum = "a" * 64
-        recipe = f'  url "https://example.test/source.tar.gz"\n  mirror "https://mirror.example.test/source.tar.gz"\n  sha256 "{checksum}"\n'
+        recipe = f'  url "https://example.test/source.tar.gz"\n  mirror "https://mirror.example.test/source.tar.gz"\n  mirror "http://legacy.example.test/source.tar.gz"\n  sha256 "{checksum}"\n'
         self.assertEqual(list(candidates(recipe)), [(["https://example.test/source.tar.gz", "https://mirror.example.test/source.tar.gz"], checksum)])
 
 
