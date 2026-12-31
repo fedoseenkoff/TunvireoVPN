@@ -41,8 +41,7 @@ OpenConnect 9.12 upstream source has been downloaded into
 https://www.infradead.org/openconnect/download/openconnect-9.12.tar.gz.
 SHA-256: a2bedce3aa4dfe75e36e407e48e8e8bc91d46def5335ac9564fbf91bd4b2413e.
 Its public header matches the local vendor header after line-ending
-normalization. The original COPYING.LGPL, bundled JSON license and licence
-documentation are retained in licenses/OpenConnect-9.12-*.
+normalization. The original COPYING.LGPL and bundled JSON license are retained in licenses/OpenConnect-9.12-*. The three BSD notices from the archive's `www/licence.xml` are preserved as plain text in [OpenConnect-notices.txt](../licenses/OpenConnect-notices.txt).
 The vendor build patches and configuration remain to be established.
 The GnuTLS 3.8.5 source download timed out.
 
@@ -113,11 +112,77 @@ vendor binaries with a controlled source build and verify compatibility.
   copy against modified compatible libraries. On macOS build_app.sh supports
   OPENCONNECT_PREFIX and SIGN_IDENTITY for that workflow. Test and document
   the resulting helper registration and matching signatures before release.
-- Confirm copyright ownership of original code and artwork, including any
-  employer or third-party contributions. Record the provenance of the icons.
+- Original code and artwork ownership was confirmed by the repository owner. See [artwork provenance](artwork-provenance.md). Confirm rights separately for any new third-party contributions.
 - Include full version-specific notices, not only generic license texts.
 - The generated SPDX file is a binary inventory with NOASSERTION for
   unverified per-file licenses. Complete the license conclusions once
   evidence is available.
 
 Until these checks are completed, the packages are development artifacts.
+
+## Remaining work by platform
+
+The public source tree stays available while installer publication is suspended.
+On December 31, 2026, all twelve installer URLs for releases v1.0.0, v1.0.1
+and v1.0.2 returned HTTP 404 without authentication. All three release records
+are drafts. Git tags and their source archives remain available. Historical
+binary artifacts were withdrawn, and any remaining obligations to prior
+recipients still need to be satisfied.
+
+### Ubuntu amd64 / arm64
+
+- CI run 52979099533 used Swift 6.4.3 on both architectures. Each inventoried
+  package contained two application executables and 16 Swift toolchain shared
+  libraries. OpenConnect and GTK-related dependencies were provided by APT.
+- Seven upstream license and notice documents were captured from immutable
+  Swift 6.4.3 and ICU 76.1 source commits. See the [version-specific notice
+  inventory](../licenses/swift-6.4.3/README.md).
+- Pin and verify the official toolchain distribution for each architecture.
+  Match the staged runtime hashes to that toolchain and its component source
+  revisions, including the customized ICU fork, Unicode data and any embedded
+  components. Check all release-specific notices, include them in the package,
+  and assign the supported SPDX expressions for each library.
+- Complete the two reviewed source archives and confirm clean-system DEB
+  installation before approving Ubuntu binary distribution.
+
+### macOS arm64
+
+- The local provenance capture identified all 13 Homebrew dylibs, and 15
+  literal source/resource/patch downloads passed the recipe SHA-256 checks.
+  The separately packaged vpnc-script matched the hash in the OpenConnect
+  9.21 recipe. These inputs are retained locally under
+  `build/source-candidates/macos-review-candidates.tar.xz` for review of that
+  local build.
+- Verify the full build inputs, including conditional patches and all source
+  files, against the actual future release build. Include the release-specific
+  notices and exact Homebrew recipes, and publish the reviewed
+  `third-party-sources-macos-arm64.tar.xz` alongside the DMG.
+- On a dedicated test Mac, build a compatible modified LGPL library, rebuild
+  Tunvireo VPN using `OPENCONNECT_PREFIX`, sign the app and helper consistently,
+  and verify helper registration and XPC health. Record the procedure and
+  results before approval.
+
+### Windows x64
+
+- The OpenConnect-GUI 1.6.2 upstream tag identifies commit
+  `c89e5dc00a2b24e5b1c84855b91bcdda3aee4d86`. Its [MinGW build script](https://gitlab.com/openconnect/openconnect-gui/-/blob/c89e5dc00a2b24e5b1c84855b91bcdda3aee4d86/contrib/build_deps_mingw@msys2.sh)
+  selects OpenConnect 9.12 and downloads several MSYS2 packages without
+  recording their exact historical versions. The original CI job trace was
+  inaccessible. Eleven source candidates and build scripts are retained locally
+  in `build/source-candidates/windows-review-candidates.tar.xz`.
+- Replace DLL extraction from the GUI installer with a reproducible build of
+  OpenConnect, GnuTLS and all required MinGW dependencies. Pin upstream source
+  archives, MSYS2 package recipes, toolchain inputs, patches and configuration
+  by version/commit and SHA-256. Build the matching MSVC import library from
+  the resulting exports. Fetch the original Wintun 0.14.1 ZIP separately,
+  verify its published SHA-256 and preserve the signed amd64 DLL byte for byte.
+- Include all applicable original notices and the complete reviewed
+  `third-party-sources-windows-x64.tar.xz` alongside the MSI. Verify runtime
+  imports, certificate authentication and installation/upgrade on a dedicated
+  Windows x64 system with the separately installed Microsoft Redistributable.
+
+The current release workflow requires reviewed evidence for all four platform
+builds. To enable Ubuntu releases independently before macOS and Windows are
+ready, change the publication workflow to validate and publish only explicitly
+approved platform packages and adapt the release updater's available-platform
+handling. Keep the existing distribution hold until those checks pass.

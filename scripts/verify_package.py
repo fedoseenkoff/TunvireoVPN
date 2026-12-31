@@ -18,7 +18,8 @@ def main():
     if not legal.is_relative_to(stage):
         parser.error("Legal directory must be inside the package")
     for name in ("LICENSE", "NOTICE", "third-party-licenses.md",
-                 "license-source-manifest.md", "licenses/LGPL-2.1-only.txt"):
+                 "license-source-manifest.md", "artwork-provenance.md",
+                 "licenses/LGPL-2.1-only.txt", "licenses/OpenConnect-notices.txt"):
         if not (legal / name).is_file():
             raise SystemExit(f"Missing legal file: {name}")
     document = json.loads((args.inventory or legal / "SBOM.spdx.json").read_text(encoding="utf-8"))

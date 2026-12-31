@@ -112,7 +112,7 @@ def main():
     destination.mkdir(parents=True, exist_ok=True)
     for filename in ("LICENSE", "NOTICE"):
         shutil.copy2(ROOT / filename, destination / filename)
-    for filename in ("third-party-licenses.md", "license-source-manifest.md"):
+    for filename in ("third-party-licenses.md", "license-source-manifest.md", "artwork-provenance.md"):
         shutil.copy2(ROOT / "docs" / filename, destination / filename)
     shutil.copytree(ROOT / "licenses", destination / "licenses", dirs_exist_ok=True)
     # Record build provenance for subsequent review. The version identifies the

@@ -4,9 +4,10 @@ Copyright (c) 2026-2027 fedoseenkoff
 The original application code and original assets are licensed under MIT
 (see LICENSE). Third-party works retain their respective copyright and
 license terms. The MIT grant does not cover third-party binaries or code.
+Artwork provenance is recorded in artwork-provenance.md (source tree: docs/).
 
 This product uses OpenConnect, licensed under LGPL-2.1-only with BSD
-notices for certain portions. See licenses/OpenConnect-notices.html and
+notices for certain portions. See licenses/OpenConnect-notices.txt and
 licenses/LGPL-2.1-only.txt.
 
 See third-party-licenses.md and license-source-manifest.md for component
