@@ -6,10 +6,16 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import uuid
 
 
 ROOT = Path(__file__).resolve().parents[1]
+APPLICATION_FILES = {
+    "windows": {"TunvireoVPNWindows.exe", "TunvireoVPNWindowsHelper.exe"},
+    "linux": {"usr/bin/tunvireo-vpn", "usr/libexec/tunvireo-vpn/TunvireoVPNLinuxHelper"},
+    "macos": {"MacOS/TunvireoVPN", "MacOS/TunvireoVPNHelper"},
+}
 WINTUN_SHA256 = "e5da8447dc2c320edc0fc52fa01885c103de8c118481f683643cacc3220dafce"
 
 
@@ -35,6 +41,10 @@ def inventory(stage, platform, final_signed=False):
         relative = path.relative_to(stage).as_posix()
         sha256 = digest(path, "sha256")
         license_id = "NOASSERTION"
+        copyright_text = "NOASSERTION"
+        if relative in APPLICATION_FILES[platform]:
+            license_id = "MIT"
+            copyright_text = "Copyright (c) 2026-2027 fedoseenkoff"
         if name == "wintun.dll" and sha256 == WINTUN_SHA256:
             license_id = "LicenseRef-Wintun-Prebuilt-0.14.1"
             wintun_verified = True
@@ -47,7 +57,7 @@ def inventory(stage, platform, final_signed=False):
             ],
             "licenseConcluded": license_id,
             "licenseInfoInFiles": ["NOASSERTION"],
-            "copyrightText": "NOASSERTION",
+            "copyrightText": copyright_text,
         })
     document = {
         "spdxVersion": "SPDX-2.3",
@@ -105,10 +115,17 @@ def main():
     for filename in ("third-party-licenses.md", "license-source-manifest.md"):
         shutil.copy2(ROOT / "docs" / filename, destination / filename)
     shutil.copytree(ROOT / "licenses", destination / "licenses", dirs_exist_ok=True)
+    # Record build provenance for subsequent review. The version identifies the
+    # toolchain, but does not establish a corresponding-source archive.
+    (destination / "swift-version.txt").write_text(
+        subprocess.check_output(["swift", "--version"], text=True), encoding="utf-8"
+    )
     # Preserve the original distributor's notice, even though its title is GPLv2.
     if args.platform == "windows":
         shutil.copy2(ROOT / "Vendor/windows/openconnect/LICENSE.txt",
                      destination / "openconnect-distributor-original.txt")
+        shutil.copy2(ROOT / "Packaging/windows/dependencies/SHA256SUMS.txt",
+                     destination / "windows-dependency-inputs.txt")
     (destination / "SBOM.spdx.json").write_text(
         json.dumps(inventory(stage, args.platform), indent=2) + "\n", encoding="utf-8")
     if args.platform != "windows":

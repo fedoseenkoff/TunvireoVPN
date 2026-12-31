@@ -153,7 +153,9 @@ try {
 
     Copy-Item (Join-Path $binPath "TunvireoVPNWindows.exe") $stageDir -Force
     Copy-Item (Join-Path $binPath "TunvireoVPNWindowsHelper.exe") $stageDir -Force
-    # Copy Swift runtime DLLs so MSI runs on clean Windows 11 without Swift SDK installed
+    # Microsoft provides its runtime separately. Do not redistribute its DLLs.
+    $vcRuntimePattern = '^(?:(?:msvcp|msvcr|vcruntime|vccorlib|concrt|vcomp|vcamp|mfc|mfcm|atl)\d.*|ucrtbase|api-ms-win-crt-.*)\.dll$'
+    # Copy Swift runtime DLLs so MSI does not require the Swift SDK.
     $swiftRuntimesRoot = Join-Path $env:LOCALAPPDATA "Programs\Swift\Runtimes"
     if (Test-Path $swiftRuntimesRoot) {
         $swiftVersionOutput = (& swift --version | Out-String)
@@ -161,12 +163,33 @@ try {
         $latestRuntimeBin = Join-Path $swiftRuntimesRoot "$($Matches[1])/usr/bin"
         if ($latestRuntimeBin -and (Test-Path $latestRuntimeBin)) {
             Write-Host "Staging Swift runtime DLLs from: $latestRuntimeBin"
-            Copy-Item (Join-Path $latestRuntimeBin "*.dll") $stageDir -Force
+            $runtimeFiles = Get-ChildItem -LiteralPath $latestRuntimeBin -File -Filter "*.dll"
+            $vcRuntime = @($runtimeFiles | Where-Object { $_.Name -match $vcRuntimePattern })
+            if (-not ($vcRuntime | Where-Object Name -eq "vcruntime140.dll")) { throw "Swift runtime has no vcruntime140.dll version reference" }
+            $vcRuntimeVersion = ($vcRuntime | ForEach-Object {
+                $v = $_.VersionInfo
+                [version]::new($v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart, $v.FilePrivatePart)
+            } | Sort-Object -Descending | Select-Object -First 1).ToString()
+            $runtimeFiles | Where-Object { $_.Name -notmatch $vcRuntimePattern } | ForEach-Object {
+                Copy-Item -LiteralPath $_.FullName -Destination $stageDir -Force
+            }
+            # MSI signature searches use a strict lower bound when language is unspecified.
+            $minimum = [version]$vcRuntimeVersion
+            $versionParts = @($minimum.Major, $minimum.Minor, $minimum.Build, $minimum.Revision)
+            for ($part = 3; $part -ge 0; $part--) {
+                if ($versionParts[$part] -gt 0) { $versionParts[$part]--; break }
+                $versionParts[$part] = 65535
+            }
+            $vcRuntimeSearchFloor = $versionParts -join "."
+            Write-Host "Microsoft Visual C++ Redistributable x64 prerequisite: $vcRuntimeVersion"
         } else { throw "Matching Swift runtime not found: $latestRuntimeBin" }
     } else { throw "Swift runtime directory not found" }
 
     # Stage only pinned OpenConnect dependencies, including Wintun.
     & "$PSScriptRoot/stage_dependencies.ps1" -StageDir $stageDir
+    if (Get-ChildItem -LiteralPath $stageDir -File -Filter "*.dll" | Where-Object { $_.Name -match $vcRuntimePattern }) {
+        throw "Microsoft runtime DLL unexpectedly present in MSI staging"
+    }
 
     # Copy only the current TunvireoVPN localized resource bundle (en/ru/zh-Hans/tr/de .lproj)
     Get-ChildItem $binPath -Directory | Where-Object {
@@ -210,6 +233,8 @@ try {
         "-d", "BannerBmpPath=$bannerBmp",
         "-d", "DialogBmpPath=$dialogBmp",
         "-d", "ProductVersion=$Version",
+        "-d", "VCRuntimeVersion=$vcRuntimeVersion",
+        "-d", "VCRuntimeSearchFloor=$vcRuntimeSearchFloor",
         "-o", $msiOut
     )
 

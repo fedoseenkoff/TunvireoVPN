@@ -61,6 +61,7 @@ chmod 755 "${MACOS_DIR}/${HELPER_NAME}"
 if [ -f "${VPNC_SCRIPT_SRC}" ]; then
     cp -L "${VPNC_SCRIPT_SRC}" "${RESOURCES_DIR}/vpnc-script"
     chmod 755 "${RESOURCES_DIR}/vpnc-script"
+    python3 scripts/record_macos_dependency.py "${VPNC_SCRIPT_SRC}" vpnc-script "${RESOURCES_DIR}/Legal/DependencyProvenance"
 else
     echo "Error: vpnc-script not found at ${VPNC_SCRIPT_SRC}" >&2
     exit 1
@@ -72,18 +73,22 @@ if [ ! -f "${LIBOPENCONNECT_DYLIB}" ]; then
 fi
 
 echo "Bundling libopenconnect and transitive dylibs..."
-python3 - "${LIBOPENCONNECT_DYLIB}" "${FRAMEWORKS_DIR}" "${MACOS_DIR}/${HELPER_NAME}" "${DEP_PREFIX}" << 'PYEOF'
+python3 - "${LIBOPENCONNECT_DYLIB}" "${FRAMEWORKS_DIR}" "${MACOS_DIR}/${HELPER_NAME}" "${DEP_PREFIX}" "${RESOURCES_DIR}/Legal/DependencyProvenance" << 'PYEOF'
 import os
 import re
 import shutil
 import subprocess
 import sys
 from collections import deque
+from pathlib import Path
+sys.path.insert(0, "scripts")
+from record_macos_dependency import record_dependency
 
 root_dylib = sys.argv[1]
 frameworks_dir = sys.argv[2]
 helper_bin = sys.argv[3]
 dep_prefix = sys.argv[4].rstrip("/")
+provenance_dir = Path(sys.argv[5])
 
 def get_deps(macho_path):
     out = subprocess.check_output(["otool", "-L", macho_path], text=True)
@@ -127,6 +132,7 @@ while queue:
     base = os.path.basename(dep)
     if base not in copied:
         dst = os.path.join(frameworks_dir, base)
+        record_dependency(Path(real), base, provenance_dir)
         shutil.copyfile(real, dst)
         os.chmod(dst, 0o755)
         copied[base] = (dst, real)

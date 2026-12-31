@@ -124,7 +124,7 @@ public enum AboutInformation {
                 .init(name: "Foundation / FoundationEssentials / FoundationInternationalization / FoundationNetworking / FoundationXML", license: swiftLicense),
                 .init(name: "libdispatch / BlocksRuntime", license: swiftLicense),
                 .init(name: "FoundationICU / ICU", license: "Apache-2.0 with Swift Runtime Library Exception; Unicode license"),
-                .init(name: "Microsoft Visual C++ Runtime (MSVCP / VCRUNTIME / CONCRT / VCCORLIB)", license: "Microsoft Visual Studio redistribution license terms")
+                .init(name: "Microsoft Visual C++ Runtime (MSVCP / VCRUNTIME / CONCRT / VCCORLIB)", license: "Microsoft Visual C++ Redistributable (separately installed prerequisite)")
             ]
         }
     }

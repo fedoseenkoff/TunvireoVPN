@@ -1,0 +1,10 @@
+{
+  "approved_version": null,
+  "unresolved": [
+    "Windows: establish complete corresponding source and original notices for OpenConnect-GUI derived DLLs, or replace them with a verified source build.",
+    "macOS: collect and review exact Homebrew source archives, patches, build recipes and original notices for each embedded library; verify relinking and re-signing with modified LGPL libraries.",
+    "All platforms: verify exact Swift runtime and bundled Foundation/ICU component notices and any corresponding-source obligations.",
+    "Windows: validate installation against the separately installed Microsoft Visual C++ Redistributable and confirm Wintun API-only use."
+  ],
+  "platforms": {}
+}

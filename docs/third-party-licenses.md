@@ -5,7 +5,7 @@ See [source manifest and unresolved checks](license-source-manifest.md) for
 the current evidence and requirements for public binary distribution.
 
 The About window uses the shared lists in `Sources/TunvireoVPNCore/Localization/AboutInformation.swift`.
-The Windows list follows the staged DLL inventory. The macOS list follows the
+The Windows list follows the staged DLL inventory and identifies the Microsoft Visual C++ Redistributable as a separately installed prerequisite. The macOS list follows the
 bundled Frameworks in the existing application build. The Ubuntu list includes
 its distributed Swift libraries, direct system packages and principal OpenConnect
 dependencies found in the Ubuntu build image. Ubuntu supplies further transitive

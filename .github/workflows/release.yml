@@ -17,7 +17,17 @@ env:
   REQUIRE_RELEASE_SIGNING: ${{ vars.REQUIRE_RELEASE_SIGNING }}
 
 jobs:
+  license-review:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require completed binary distribution review
+        run: python3 scripts/check_binary_distribution.py
+
   macos-arm64:
+    needs: license-review
     name: macOS (arm64)
     runs-on: macos-latest
     steps:
@@ -64,6 +74,8 @@ jobs:
           MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
           MACOS_NOTARY_ISSUER: ${{ secrets.MACOS_NOTARY_ISSUER }}
         run: bash scripts/release_macos.sh
+      - name: Verify reviewed third-party sources
+        run: python3 scripts/check_binary_distribution.py --platform macos-arm64 --inventory release-assets/macos-arm64.spdx.json --provenance build/TunvireoVPN.app/Contents/Resources/Legal/DependencyProvenance --output release-assets
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-arm64
@@ -71,6 +83,7 @@ jobs:
           if-no-files-found: error
 
   ubuntu-amd64:
+    needs: license-review
     name: Ubuntu (amd64)
     runs-on: ubuntu-24.04
     steps:
@@ -107,6 +120,8 @@ jobs:
           RELEASE_GPG_KEY_BASE64: ${{ secrets.RELEASE_GPG_KEY_BASE64 }}
           RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
         run: bash scripts/release_linux.sh
+      - name: Verify reviewed third-party sources
+        run: python3 scripts/check_binary_distribution.py --platform linux-amd64 --inventory release-assets/linux-amd64.spdx.json --output release-assets
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-${{ runner.arch }}
@@ -114,6 +129,7 @@ jobs:
           if-no-files-found: error
 
   ubuntu-arm64:
+    needs: license-review
     name: Ubuntu (arm64)
     runs-on: ubuntu-24.04-arm
     steps:
@@ -150,6 +166,8 @@ jobs:
           RELEASE_GPG_KEY_BASE64: ${{ secrets.RELEASE_GPG_KEY_BASE64 }}
           RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
         run: bash scripts/release_linux.sh
+      - name: Verify reviewed third-party sources
+        run: python3 scripts/check_binary_distribution.py --platform linux-arm64 --inventory release-assets/linux-arm64.spdx.json --output release-assets
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-${{ runner.arch }}
@@ -157,6 +175,7 @@ jobs:
           if-no-files-found: error
 
   windows-x64:
+    needs: license-review
     name: Windows 11 (x64)
     runs-on: windows-latest
     steps:
@@ -211,6 +230,8 @@ jobs:
           WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
           TUNVIREO_SIGN_PFX_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: .\scripts\release_windows.ps1
+      - name: Verify reviewed third-party sources
+        run: python3 scripts/check_binary_distribution.py --platform windows-x64 --inventory release-assets/windows-x64.spdx.json --output release-assets
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-x64
@@ -239,7 +260,9 @@ jobs:
           shopt -s nullglob
           packages=(*.dmg *.msi *.deb)
           [[ ${#packages[@]} -eq 4 ]]
-          sha256sum "${packages[@]}" > SHA256SUMS.txt
+          sources=(third-party-sources-*.tar.xz)
+          [[ ${#sources[@]} -eq 4 ]]
+          sha256sum "${packages[@]}" "${sources[@]}" > SHA256SUMS.txt
           flags=()
           if [[ "$RELEASE_DRAFT" == true ]]; then
             flags=(--draft)
@@ -258,7 +281,7 @@ jobs:
           - [ARM64 DEB](${base}/tunvireo-vpn_${version}_arm64.deb)
 
           ## Verification
-          [SHA-256 checksums](${base}/SHA256SUMS.txt) and per-platform SPDX inventories are included.
+          [SHA-256 checksums](${base}/SHA256SUMS.txt) and per-platform SPDX inventories and corresponding-source archives are included.
           Unless release signing is configured, macOS packages use ad hoc signing,
           Windows installers are unsigned, and Linux checksum manifests are unsigned.
           EOF

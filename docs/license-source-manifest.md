@@ -46,6 +46,48 @@ documentation are retained in licenses/OpenConnect-9.12-*.
 The vendor build patches and configuration remain to be established.
 The GnuTLS 3.8.5 source download timed out.
 
+## Distribution suspension and remediation
+
+The owner confirmed rights to the original application code and artwork.
+Microsoft Visual C++ Redistributable is now a separate Windows prerequisite
+obtained directly from Microsoft. The MSI excludes Microsoft's runtime DLLs
+and checks the minimum x64 runtime version. Installation on a clean Windows
+system remains to be verified.
+
+The published v1.0.0, v1.0.1 and v1.0.2 releases were converted to drafts at
+the owner's request. Their Git tags and release assets are preserved. Public
+CI archives containing installers were removed. The CI workflow continues
+building and testing packages, and uploads only audit metadata. The public
+binary release workflow checks `binary-distribution-status.json` before
+building. Until the review is complete, source checkouts and local builds
+remain available.
+
+macOS packages now preserve the actual input SHA-256, installed Homebrew
+formula recipes, installation receipts, available upstream notices and keg
+SBOMs under `Legal/DependencyProvenance`. The separately installed
+`vpnc-script` has its input hash recorded. Source candidates can be downloaded
+from recorded literal HTTPS URLs and checked against the formula hashes:
+
+```sh
+python3 scripts/fetch_homebrew_source_candidates.py \
+  build/TunvireoVPN.app/Contents/Resources/Legal/DependencyProvenance \
+  build/source-candidates/macos
+```
+
+This download tool does not evaluate arbitrary Ruby formula logic. Review
+resource and patch completeness, conditional branches, the bottle build
+environment and correspondence to actual binaries before approval. Local
+builds using custom prefixes require their own source evidence.
+
+Assemble a reviewed source archive for each release platform containing the
+exact source distributions, applicable patches, build recipes and original
+notices. Record the SHA-256 of every archive and its correspondence to the
+binary inventory. Publish those archives alongside the matching binary
+packages. For Windows, the historical vendor CI log was inaccessible without
+upstream authorization. The DLL hash list alone cannot identify its complete
+build inputs. Obtain that evidence from the original builder or replace the
+vendor binaries with a controlled source build and verify compatibility.
+
 ## Release completion
 
 - Identify exact dependency revisions, patches, build configuration and
@@ -61,7 +103,7 @@ The GnuTLS 3.8.5 source download timed out.
   Its amd64 DLL matches both local vendor copies byte for byte
   (e5da8447dc2c320edc0fc52fa01885c103de8c118481f683643cacc3220dafce).
   The versioned archive's license is included in licenses/Wintun-Prebuilt.txt.
-- Verify the Microsoft REDIST list and redistribution entitlement.
+- Verify the separate Microsoft VC++ Redistributable prerequisite on a clean Windows installation.
 - For dynamically linked LGPL libraries, verify replacement with compatible
   modified library builds or provide another applicable relinking mechanism.
   On macOS, validate the signed helper, XPC trust and library validation

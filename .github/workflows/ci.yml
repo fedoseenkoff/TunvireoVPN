@@ -19,6 +19,7 @@ jobs:
         run: |
           python3 scripts/check_test_hygiene.py
           python3 scripts/check_release_metadata.py
+          python3 scripts/test_distribution_review.py
       - name: Install OpenConnect
         run: brew install openconnect
       - name: Environment, SDK & toolchain
@@ -45,14 +46,15 @@ jobs:
           swift test -Xswiftc -strict-concurrency=complete
       - name: Build ad-hoc signed macOS app
         run: bash build_app.sh
-      - name: Save build artifacts
+      - name: Save audit metadata (binary distribution suspended)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-arm64
           if-no-files-found: error
           path: |
-            build/TunvireoVPN-*.dmg
             build/TunvireoVPN.app.spdx.json
+            build/TunvireoVPN.app/Contents/Resources/Legal/DependencyProvenance/
+            build/TunvireoVPN.app/Contents/Resources/Legal/swift-version.txt
 
   ubuntu-amd64:
     name: Ubuntu (amd64)
@@ -63,6 +65,7 @@ jobs:
         run: |
           python3 scripts/check_test_hygiene.py
           python3 scripts/check_release_metadata.py
+          python3 scripts/test_distribution_review.py
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
@@ -81,14 +84,14 @@ jobs:
           swift test -Xswiftc -strict-concurrency=complete
       - name: Build DEB package
         run: bash Packaging/linux/build_deb.sh
-      - name: Save build artifacts
+      - name: Save audit metadata (binary distribution suspended)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-${{ runner.arch }}
           if-no-files-found: error
           path: |
-            build/tunvireo-vpn_*.deb
             build/deb/*/usr/share/doc/tunvireo-vpn/SBOM.spdx.json
+            build/deb/*/usr/share/doc/tunvireo-vpn/swift-version.txt
 
   ubuntu-arm64:
     name: Ubuntu (arm64)
@@ -99,6 +102,7 @@ jobs:
         run: |
           python3 scripts/check_test_hygiene.py
           python3 scripts/check_release_metadata.py
+          python3 scripts/test_distribution_review.py
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
@@ -117,14 +121,14 @@ jobs:
           swift test -Xswiftc -strict-concurrency=complete
       - name: Build DEB package
         run: bash Packaging/linux/build_deb.sh
-      - name: Save build artifacts
+      - name: Save audit metadata (binary distribution suspended)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-${{ runner.arch }}
           if-no-files-found: error
           path: |
-            build/tunvireo-vpn_*.deb
             build/deb/*/usr/share/doc/tunvireo-vpn/SBOM.spdx.json
+            build/deb/*/usr/share/doc/tunvireo-vpn/swift-version.txt
 
   windows-x64:
     name: Windows 11 (x64)
@@ -135,6 +139,7 @@ jobs:
         run: |
           python scripts/check_test_hygiene.py
           python scripts/check_release_metadata.py
+          python scripts/test_distribution_review.py
       - name: Prepare Windows toolchain
         shell: pwsh
         run: |
@@ -174,13 +179,14 @@ jobs:
         shell: pwsh
         run: |
           .\Packaging\windows\build.ps1 -Configuration Release -Architecture x64
-      - name: Save build artifacts
+      - name: Save audit metadata (binary distribution suspended)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-x64
           if-no-files-found: error
           path: |
-            build/windows/TunvireoVPN-*-x64.msi
             build/windows/SHA256SUMS.txt
             build/windows/stage-Release-x64/Legal/SBOM.spdx.json
+            build/windows/stage-Release-x64/Legal/windows-dependency-inputs.txt
+            build/windows/stage-Release-x64/Legal/swift-version.txt
             build/windows/unit-report.json

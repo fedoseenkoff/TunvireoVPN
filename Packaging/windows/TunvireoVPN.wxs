@@ -16,6 +16,15 @@
     <Property Id="ARPCONTACT" Value="fedoseenkoff" />
     <Property Id="INSTALLDESKTOPSHORTCUT" Value="1" />
 
+    <!-- The x64 Microsoft runtime must be installed separately from Microsoft. -->
+    <Property Id="VC_RUNTIME_OK" Secure="yes">
+      <DirectorySearch Id="VCRuntimeDirectory" Path="[System64Folder]" Depth="0">
+        <FileSearch Id="VCRuntimeFile" Name="vcruntime140.dll" MinVersion="$(var.VCRuntimeSearchFloor)" />
+      </DirectorySearch>
+    </Property>
+    <Launch Condition="Installed OR VC_RUNTIME_OK"
+            Message="Install the current Microsoft Visual C++ v14 Redistributable (x64), version $(var.VCRuntimeVersion) or later, from https://aka.ms/vc14/vc_redist.x64.exe before installing Tunvireo VPN." />
+
     <!-- Remember previously selected custom install directory across upgrades -->
     <Property Id="PREVIOUS_INSTALLFOLDER">
       <RegistrySearch Id="FindInstallDir"

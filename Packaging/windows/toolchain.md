@@ -15,3 +15,5 @@ pwsh -NoProfile -File Packaging/windows/test.ps1 -Suite Unit
 If the upstream download is unavailable, supply the matching archives via -InstallerPath and -SourceArchivePath. The script verifies their hashes before extraction. It never launches the upstream installer. See ../../docs/license-source-manifest.md for remaining redistribution checks.
 
 Use a development VM for testing service installation and changes to VPN routing. Record failures from Windows application control rather than changing security settings automatically.
+
+For installation of the MSI, install the current Microsoft Visual C++ v14 Redistributable (x64) directly from [Microsoft](https://aka.ms/vc14/vc_redist.x64.exe). The MSI checks the minimum version derived from the Swift runtime used during the build. Microsoft runtime DLLs are excluded from the package.
