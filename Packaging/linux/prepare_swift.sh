@@ -38,6 +38,7 @@ tar -xzf "$work/$archive" --strip-components=1 -C "$install_dir"
 python3 - "$install_dir" "$version" "$url" "$sha256" "$fingerprint" <<'PY'
 import hashlib
 import json
+import shutil
 from pathlib import Path
 import sys
 
@@ -50,12 +51,32 @@ for path in sorted((root / "usr/lib/swift/linux").glob("*.so*")):
             libraries[path.name] = hashlib.file_digest(stream, "sha256").hexdigest()
 if not libraries:
     raise SystemExit("No Swift runtime libraries found")
+# Preserve notices shipped in the verified toolchain, including component-specific
+# documents. Paths remain relative to the extracted distribution.
+notices = root / "tunvireo-toolchain-notices"
+notice_hashes = {}
+for directory in (root, root / "usr", root / "usr/share", root / "usr/lib/swift"):
+    if not directory.is_dir():
+        continue
+    candidates = directory.rglob("*") if directory.name in {"share", "swift"} else directory.iterdir()
+    for path in candidates:
+        if (not path.is_file() or path.is_symlink() or not path.name.upper().startswith(
+            ("LICENSE", "LICENCE", "COPYING", "COPYRIGHT", "NOTICE", "THIRDPARTYNOTICE", "CONTRIBUTORS")
+        )):
+            continue
+        relative = path.relative_to(root)
+        target = notices / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, target)
+        with path.open("rb") as stream:
+            notice_hashes[relative.as_posix()] = hashlib.file_digest(stream, "sha256").hexdigest()
 (root / "tunvireo-swift-receipt.json").write_text(json.dumps({
     "version": version,
     "url": url,
     "archive_sha256": archive_sha256,
     "signing_key_fingerprint": signing_key,
     "runtime_files": libraries,
+    "notice_files": notice_hashes,
 }, indent=2) + "\n")
 PY
 if [[ -n "${GITHUB_PATH:-}" ]]; then

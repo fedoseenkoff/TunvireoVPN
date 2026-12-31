@@ -20,6 +20,11 @@ def record_dependency(source, packaged_name, destination, receipt=None):
         entry.update(toolchain_version=data["version"], archive_sha256=data["archive_sha256"])
         destination.mkdir(parents=True, exist_ok=True)
         shutil.copy2(receipt, destination / "toolchain-receipt.json")
+        notices = receipt.parent / "tunvireo-toolchain-notices"
+        if notices.is_dir():
+            target = destination / "toolchain-notices"
+            if not target.exists():
+                shutil.copytree(notices, target)
     else:
         entry["provenance"] = "unverified local toolchain"
     records = destination / "files"
