@@ -319,6 +319,19 @@ public final class WindowsPipeSessionClient: VPNSessionClient, Sendable {
         }
     }
 
+    public static func startOutcome(from resp: WindowsIPCResponse) -> XPCStartOutcome {
+        if resp.ok, let snap = resp.status {
+            return .started(snap)
+        }
+        if let snap = resp.status, snap.isRunning || snap.phase.isActive {
+            return .uncertainAfterSend(reason: resp.errorMessage ?? "Служба не завершила остановку предыдущей попытки подключения")
+        }
+        if let snap = resp.status, let err = snap.mappedError() {
+            return .confirmedRejection(err)
+        }
+        return .confirmedRejection(.unknown(resp.errorMessage ?? "Служба отклонила запуск сеанса"))
+    }
+
     public func startSession(request: TypedConnectRequest, credentials: TypedCredentials) async -> XPCStartOutcome {
         let payloadData: Data
         do {
@@ -334,13 +347,7 @@ public final class WindowsPipeSessionClient: VPNSessionClient, Sendable {
             if case .validationFailed = err { return .preSendFailure(err) }
             return .uncertainAfterSend(reason: err.displayMessage)
         case .success(let resp):
-            if resp.ok, let snap = resp.status {
-                return .started(snap)
-            }
-            if let snap = resp.status, let err = snap.mappedError() {
-                return .confirmedRejection(err)
-            }
-            return .confirmedRejection(.unknown(resp.errorMessage ?? "Служба отклонила запуск сеанса"))
+            return Self.startOutcome(from: resp)
         }
     }
 

@@ -143,7 +143,8 @@ public final class LiveLinuxGTKView: LinuxGTKViewProtocol {
             chkAutoRe, chkDiscClose, modeDef, modeSrv, modeCust, L10n.tr("btn.choose"),
             L10n.tr("linux.tray.hide"), L10n.tr("linux.tray.minimize"),
             L10n.tr("linux.tray.show"), L10n.tr("menu.quit"),
-            chkMinConn, viewRoutesBtn
+            chkMinConn, viewRoutesBtn,
+            L10n.tr("win.btn.create"), L10n.tr("win.btn.deleteProfile"), L10n.tr("win.btn.more")
         ]
         let cPtrs = strs.map { strdup($0) }
         defer { cPtrs.forEach { p in if let p { free(p) } } }
@@ -197,6 +198,9 @@ public final class LiveLinuxGTKView: LinuxGTKViewProtocol {
         labels.tray_quit = c(44)
         labels.chk_minimize_on_connect = c(45)
         labels.view_routes_btn = c(46)
+        labels.add_profile_btn = c(47)
+        labels.delete_profile_btn = c(48)
+        labels.menu_btn_tooltip = c(49)
         oc_gtk_apply_labels(gtkApp, &labels)
         oc_gtk_set_update_label(gtkApp, L10n.tr("update.check"))
         oc_gtk_set_about(gtkApp, L10n.tr("menu.about"), AboutInformation.text(for: .ubuntu), L10n.tr("about.close"))

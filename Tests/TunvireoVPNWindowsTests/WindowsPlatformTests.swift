@@ -2493,4 +2493,244 @@ final class WindowsPlatformTests: XCTestCase {
             XCTAssertEqual(view3.checkboxes["autoconnect"], false)
         }
     }
+
+    func testHelperCoordinatorAllowsSameUserAcrossLogonLUIDWhileIsolatingDifferentSID() throws {
+        let backend = FakeWindowsSessionBackend()
+        let applier = FakeWindowsNetworkApplier()
+        let coord = WindowsHelperSessionCoordinator(backend: backend, networkApplier: applier)
+
+        let aliceLogon1 = WindowsClientIdentity(pid: 100, sid: "S-1-5-21-1-1-1-1001", logonLUID: 11)
+        let aliceLogon2 = WindowsClientIdentity(pid: 101, sid: "S-1-5-21-1-1-1-1001", logonLUID: 22)
+        let bob = WindowsClientIdentity(pid: 200, sid: "S-1-5-21-1-1-1-1002", logonLUID: 22)
+
+        func makeStartReq(_ sid: UUID) throws -> WindowsIPCRequest {
+            let payload = WindowsIPCStartPayload(
+                request: TypedConnectRequest(
+                    sessionID: sid, server: "vpn.example.test", port: 443,
+                    protocolName: "anyconnect", username: "alice", authGroup: "",
+                    certificatePath: "", mtu: nil, routingMode: .serverRoutesOnly
+                ),
+                credentials: TypedCredentials(vpnPassword: "pw", certPassword: "", otp: "")
+            )
+            return WindowsIPCRequest(method: .startSession, sessionID: sid, payload: try JSONEncoder().encode(payload))
+        }
+
+        let sid1 = UUID()
+        XCTAssertTrue(coord.handle(request: try makeStartReq(sid1), client: aliceLogon1).ok)
+
+        // Same SID with different Logon LUID can see, claim, query, and stop the session.
+        let aliceQuery = coord.handle(request: WindowsIPCRequest(method: .queryActiveSession), client: aliceLogon2)
+        XCTAssertTrue(aliceQuery.ok)
+        XCTAssertEqual(aliceQuery.status?.sessionID, sid1)
+
+        let aliceClaim = coord.handle(request: WindowsIPCRequest(method: .claimActiveSession, sessionID: sid1), client: aliceLogon2)
+        XCTAssertTrue(aliceClaim.ok)
+        XCTAssertEqual(aliceClaim.status?.sessionID, sid1)
+
+        let aliceStatus = coord.handle(request: WindowsIPCRequest(method: .queryStatus, sessionID: sid1), client: aliceLogon2)
+        XCTAssertTrue(aliceStatus.ok)
+        XCTAssertEqual(aliceStatus.status?.phase, .connected)
+
+        // Different SID (even sharing a logonLUID value) must remain isolated.
+        let bobActive = coord.handle(request: WindowsIPCRequest(method: .queryActiveSession), client: bob)
+        XCTAssertTrue(bobActive.ok)
+        XCTAssertNil(bobActive.status)
+
+        let bobClaim = coord.handle(request: WindowsIPCRequest(method: .claimActiveSession, sessionID: sid1), client: bob)
+        XCTAssertFalse(bobClaim.ok)
+        XCTAssertEqual(bobClaim.errorCategory, "trustVerificationFailed")
+
+        let bobStatus = coord.handle(request: WindowsIPCRequest(method: .queryStatus, sessionID: sid1), client: bob)
+        XCTAssertFalse(bobStatus.ok)
+        XCTAssertEqual(bobStatus.errorCategory, "trustVerificationFailed")
+
+        let bobStop = coord.handle(request: WindowsIPCRequest(method: .stopSession, sessionID: sid1), client: bob)
+        XCTAssertFalse(bobStop.ok)
+        XCTAssertEqual(bobStop.errorCategory, "trustVerificationFailed")
+        XCTAssertEqual(backend.stopCalls, 0)
+
+        // Same SID stops cleanly and can immediately start a new session.
+        let aliceStop = coord.handle(request: WindowsIPCRequest(method: .stopSession, sessionID: sid1), client: aliceLogon2)
+        XCTAssertTrue(aliceStop.ok)
+        XCTAssertEqual(backend.stopCalls, 1)
+
+        let sid2 = UUID()
+        XCTAssertTrue(coord.handle(request: try makeStartReq(sid2), client: aliceLogon1).ok)
+    }
+
+    func testHelperCoordinatorReconcilesStaleDeadBackendSessionOnStartAndQuery() throws {
+        let backend = FakeWindowsSessionBackend()
+        let applier = FakeWindowsNetworkApplier()
+        let coord = WindowsHelperSessionCoordinator(backend: backend, networkApplier: applier)
+        let alice = WindowsClientIdentity(pid: 100, sid: "S-1-5-21-1-1-1-1001", logonLUID: 11)
+
+        func makeStartReq(_ sid: UUID) throws -> WindowsIPCRequest {
+            let payload = WindowsIPCStartPayload(
+                request: TypedConnectRequest(
+                    sessionID: sid, server: "vpn.example.test", port: 443,
+                    protocolName: "anyconnect", username: "alice", authGroup: "",
+                    certificatePath: "", mtu: nil, routingMode: .serverRoutesOnly
+                ),
+                credentials: TypedCredentials(vpnPassword: "pw", certPassword: "", otp: "")
+            )
+            return WindowsIPCRequest(method: .startSession, sessionID: sid, payload: try JSONEncoder().encode(payload))
+        }
+
+        // 1. Dead sid1 (missed termination callback) is reconciled automatically on startSession(sid2).
+        let sid1 = UUID()
+        XCTAssertTrue(coord.handle(request: try makeStartReq(sid1), client: alice).ok)
+        backend.snapshotByID[sid1] = SessionStatusSnapshot(
+            sessionID: sid1,
+            phase: .stopped,
+            isRunning: false,
+            routingMode: .serverRoutesOnly
+        )
+
+        let sid2 = UUID()
+        let r2 = coord.handle(request: try makeStartReq(sid2), client: alice)
+        XCTAssertTrue(r2.ok, "Expected stale dead session to be reconciled, got: \(r2.errorMessage ?? "nil")")
+        XCTAssertEqual(applier.rollbackCalls, 1)
+
+        // 2. Dead sid2 is reconciled automatically on queryActiveSession.
+        backend.snapshotByID[sid2] = SessionStatusSnapshot(
+            sessionID: sid2,
+            phase: .failed,
+            isRunning: false,
+            errorCategory: "networkError",
+            errorMessage: "dropped",
+            routingMode: .serverRoutesOnly
+        )
+        let qa = coord.handle(request: WindowsIPCRequest(method: .queryActiveSession), client: alice)
+        XCTAssertTrue(qa.ok)
+        XCTAssertNil(qa.status)
+        XCTAssertEqual(applier.rollbackCalls, 2)
+    }
+
+    func testHelperCoordinatorStartApplyFailureWithStopTimeoutReturnsActiveSnapshotAsUncertain() throws {
+        final class StuckBackend: WindowsSessionBackendProtocol, @unchecked Sendable {
+            func start(request: TypedConnectRequest, credentials: TypedCredentials, owner: SessionOwnerIdentity) -> Result<SessionStatusSnapshot, VPNError> {
+                let pol = ComputedSessionPolicy(
+                    routingMode: .serverDefault, preservePrimaryDefaultRoute: false,
+                    interfaceName: "{WINTUN-1}", ipv4Address: "198.18.0.2", ipv4Includes: ["10.200.0.0/16"]
+                )
+                return .success(SessionStatusSnapshot(
+                    sessionID: request.sessionID, phase: .connected, isRunning: true,
+                    interfaceName: "{WINTUN-1}", ipAddress: "198.18.0.2", routingMode: .serverDefault, appliedPolicy: pol
+                ))
+            }
+            func stop(sessionID: UUID) -> Result<Void, VPNError> {
+                .failure(.stopFailed("stop timeout"))
+            }
+            func status(sessionID: UUID) -> SessionStatusSnapshot? {
+                SessionStatusSnapshot(sessionID: sessionID, phase: .stopping, isRunning: true)
+            }
+            func activeSnapshot() -> SessionStatusSnapshot? { nil }
+        }
+        final class FailingApplyApplier: HelperNetworkApplierProtocol, @unchecked Sendable {
+            func applyPolicy(sessionID: UUID, owner: SessionOwnerIdentity, policy: ComputedSessionPolicy) -> Result<Void, HelperNetworkApplyFailure> {
+                .failure(HelperNetworkApplyFailure(error: .networkError("apply failed")))
+            }
+            func rollbackSession(sessionID: UUID, owner: SessionOwnerIdentity) -> [String] { [] }
+            func recoverAbandonedSessions() -> [String] { [] }
+        }
+
+        let coord = WindowsHelperSessionCoordinator(backend: StuckBackend(), networkApplier: FailingApplyApplier())
+        let alice = WindowsClientIdentity(pid: 100, sid: "S-1-5-21-1-1-1-1001", logonLUID: 11)
+        let sid = UUID()
+        let payload = try JSONEncoder().encode(WindowsIPCStartPayload(
+            request: TypedConnectRequest(
+                sessionID: sid, server: "vpn.example.test", port: 443,
+                protocolName: "anyconnect", username: "alice", authGroup: "",
+                certificatePath: "", mtu: nil, routingMode: .serverDefault
+            ),
+            credentials: TypedCredentials(vpnPassword: "pw", certPassword: "", otp: "")
+        ))
+        let resp = coord.handle(request: WindowsIPCRequest(method: .startSession, sessionID: sid, payload: payload), client: alice)
+        XCTAssertFalse(resp.ok)
+        XCTAssertEqual(resp.errorCategory, "stopFailed")
+        XCTAssertEqual(resp.status?.isRunning, true)
+        XCTAssertEqual(resp.status?.sessionID, sid)
+
+        if case .uncertainAfterSend = WindowsPipeSessionClient.startOutcome(from: resp) {
+            // ok
+        } else {
+            XCTFail("Expected uncertainAfterSend when helper start failure leaves session active")
+        }
+    }
+
+    @MainActor
+    func testWindowsAppPrimaryActionInUncertainStateChecksUncertainSession() async throws {
+        final class UncertainOnceClient: VPNSessionClient, @unchecked Sendable {
+            private let lock = NSLock()
+            var queryStatusCount = 0
+
+            func startSession(request: TypedConnectRequest, credentials: TypedCredentials) async -> XPCStartOutcome {
+                .uncertainAfterSend(reason: "synthetic stop timeout")
+            }
+            func stopSession(sessionID: UUID) async -> Result<Void, VPNError> { .success(()) }
+            func queryStatus(sessionID: UUID) async -> Result<SessionStatusSnapshot, VPNError> {
+                lock.lock()
+                queryStatusCount += 1
+                let call = queryStatusCount
+                lock.unlock()
+                if call == 1 {
+                    return .failure(.helperUnavailable("temporary pipe failure"))
+                }
+                return .success(SessionStatusSnapshot(sessionID: sessionID, phase: .stopped, isRunning: false))
+            }
+            func queryActiveSession() async -> Result<SessionStatusSnapshot?, VPNError> { .success(nil) }
+            func healthCheck() async -> Result<String, VPNError> { .success(VPNHelperConstants.helperCapabilitiesToken) }
+        }
+        struct OkVerifier: TunnelVerifierProtocol {
+            func verifyTunnel(policy: TunnelPolicyExpectation) -> VerifiedTunnelInfo? { nil }
+        }
+        struct OkLogin: LoginItemServiceProtocol {
+            func mainAppStatus() -> ServiceRegistrationStatus { .enabled }
+            func setMainAppEnabled(_ enabled: Bool) -> Result<ServiceRegistrationStatus, VPNError> { .success(.enabled) }
+            func helperDaemonStatus() -> ServiceRegistrationStatus { .enabled }
+            func setHelperDaemonEnabled(_ enabled: Bool) -> Result<ServiceRegistrationStatus, VPNError> { .success(.enabled) }
+        }
+
+        let suiteName = "com.fedoseenkoff.win.uncertain.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = ProfileStore(persistence: UserDefaultsProfilePersistence(defaults: defaults), secretStore: InMemorySecretStore())
+        var p = try XCTUnwrap(store.selectedProfile)
+        p.name = "Work"
+        p.server = "vpn.example.test"
+        p.username = "alice"
+        p.rememberPasswords = false
+        _ = store.save(profile: p, vpnPasswordUpdate: .clear, certPasswordUpdate: .clear)
+
+        let client = UncertainOnceClient()
+        let vpn = VPNController(
+            sessionClient: client,
+            tunnelVerifier: OkVerifier(),
+            loginItemService: OkLogin(),
+            defaults: defaults,
+            pollIntervalSeconds: 0
+        )
+        let app = WindowsApp(store: store, vpn: vpn, view: MockWindowsAppView(), loginItemService: OkLogin(), defaults: defaults)
+        vpn.connect(profile: p, vpnPassword: "pw", certPassword: "", otp: "")
+
+        for _ in 0..<40 {
+            if vpn.state.isUncertain { break }
+            try? await Task.sleep(nanoseconds: 25_000_000)
+        }
+        XCTAssertTrue(vpn.state.isUncertain, "Expected .uncertain state, got \(vpn.state)")
+
+        app.handlePrimaryAction()
+        for _ in 0..<40 {
+            if vpn.state == .disconnected { break }
+            try? await Task.sleep(nanoseconds: 25_000_000)
+        }
+        XCTAssertEqual(vpn.state, .disconnected)
+        XCTAssertGreaterThanOrEqual(client.queryStatusCount, 2)
+    }
+
+    func testWindowsMenusPlaceCheckForUpdatesBeforeAbout() {
+        XCTAssertEqual(oc_win_ui_test_menu_update_before_about(0), 1, "Main menu must place Check for updates immediately before About")
+        XCTAssertEqual(oc_win_ui_test_menu_update_before_about(1), 1, "Tray menu must place Check for updates immediately before About")
+    }
 }

@@ -923,7 +923,9 @@ public final class WindowsApp {
         case .disconnecting:
             break
         case .uncertain:
-            handleDiagnostics()
+            Task { @MainActor [weak self] in
+                await self?.vpn.checkUncertainSession()
+            }
         }
     }
 

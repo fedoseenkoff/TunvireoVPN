@@ -769,9 +769,9 @@ static void ui_show_about(oc_win_ui_app *app) {
     SetFocus(close);
 }
 
-static void ui_show_tray_menu(oc_win_ui_app *app) {
+static HMENU ui_build_tray_menu(oc_win_ui_app *app) {
     HMENU menu = CreatePopupMenu();
-    if (!menu) return;
+    if (!menu) return NULL;
 
     wchar_t status_line[320];
     _snwprintf_s(status_line, _countof(status_line), _TRUNCATE, L"%s",
@@ -799,10 +799,16 @@ static void ui_show_tray_menu(oc_win_ui_app *app) {
     AppendMenuW(menu, MF_STRING | (app->primary_enabled ? 0 : MF_GRAYED), ID_TRAY_PRIMARY, primary_txt);
     AppendMenuW(menu, MF_STRING, ID_TRAY_ROUTES, app->lbl_routes[0] ? app->lbl_routes : L"VPN routes");
     AppendMenuW(menu, MF_STRING, ID_TRAY_SHOW, app->lbl_tray_show[0] ? app->lbl_tray_show : L"Show");
-    AppendMenuW(menu, MF_STRING, ID_MENU_ABOUT, app->about_title[0] ? app->about_title : L"About Tunvireo VPN");
     AppendMenuW(menu, MF_STRING, ID_MENU_UPDATE, app->update_label[0] ? app->update_label : L"Check for updates");
+    AppendMenuW(menu, MF_STRING, ID_MENU_ABOUT, app->about_title[0] ? app->about_title : L"About Tunvireo VPN");
     AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
     AppendMenuW(menu, MF_STRING, ID_TRAY_QUIT, app->lbl_tray_quit[0] ? app->lbl_tray_quit : L"Quit");
+    return menu;
+}
+
+static void ui_show_tray_menu(oc_win_ui_app *app) {
+    HMENU menu = ui_build_tray_menu(app);
+    if (!menu) return;
 
     POINT pt;
     GetCursorPos(&pt);
@@ -811,9 +817,9 @@ static void ui_show_tray_menu(oc_win_ui_app *app) {
     DestroyMenu(menu);
 }
 
-static void ui_show_more_menu(oc_win_ui_app *app) {
+static HMENU ui_build_more_menu(oc_win_ui_app *app) {
     HMENU menu = CreatePopupMenu();
-    if (!menu) return;
+    if (!menu) return NULL;
 
     AppendMenuW(menu, MF_STRING, ID_MENU_IMPORT, app->lbl_import[0] ? app->lbl_import : L"Import");
     AppendMenuW(menu, MF_STRING, ID_MENU_EXPORT, app->lbl_export[0] ? app->lbl_export : L"Export");
@@ -847,12 +853,36 @@ static void ui_show_more_menu(oc_win_ui_app *app) {
     }
 
     AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
-    AppendMenuW(menu, MF_STRING, ID_MENU_ABOUT, app->about_title[0] ? app->about_title : L"About Tunvireo VPN");
     AppendMenuW(menu, MF_STRING, ID_MENU_UPDATE, app->update_label[0] ? app->update_label : L"Check for updates");
+    AppendMenuW(menu, MF_STRING, ID_MENU_ABOUT, app->about_title[0] ? app->about_title : L"About Tunvireo VPN");
+    return menu;
+}
+
+static void ui_show_more_menu(oc_win_ui_app *app) {
+    HMENU menu = ui_build_more_menu(app);
+    if (!menu) return;
     RECT rc;
     GetWindowRect(app->btn_more, &rc);
     TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_TOPALIGN, rc.left, rc.bottom + 2, 0, app->hwnd, NULL);
     DestroyMenu(menu);
+}
+
+int oc_win_ui_test_menu_update_before_about(int is_tray_menu) {
+    oc_win_ui_app *dummy = (oc_win_ui_app *)calloc(1, sizeof(oc_win_ui_app));
+    if (!dummy) return 0;
+    HMENU menu = is_tray_menu ? ui_build_tray_menu(dummy) : ui_build_more_menu(dummy);
+    free(dummy);
+    if (!menu) return 0;
+    int count = GetMenuItemCount(menu);
+    int update_pos = -1;
+    int about_pos = -1;
+    for (int i = 0; i < count; i++) {
+        UINT id = GetMenuItemID(menu, i);
+        if (id == ID_MENU_UPDATE) update_pos = i;
+        else if (id == ID_MENU_ABOUT) about_pos = i;
+    }
+    DestroyMenu(menu);
+    return (update_pos >= 0 && about_pos >= 0 && update_pos + 1 == about_pos) ? 1 : 0;
 }
 
 /* ---------- Custom Painting ---------- */

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.5
+
+- Fix false "another active VPN session is already running" errors on Windows by isolating sessions by user SID across Logon LUID changes, reconciling terminated backend sessions, preserving active stop-timeout snapshots, and auto-recovering same-user sessions on conflict.
+- Fix Windows `.uncertain` primary button to query session status (`checkUncertainSession`).
+- Place "Check for updates" immediately before "About Tunvireo VPN" in Windows main and tray menus.
+- Streamline Ubuntu GTK 4 header bar with a single GNOME-native `GtkHeaderBar` menu button, contextual primary connection action, and compact profile bar.
+
 ## 1.0.4
 
 - Generate source archives with the provenance and notices staged for each installer.

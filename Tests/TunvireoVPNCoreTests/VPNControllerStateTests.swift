@@ -750,4 +750,57 @@ final class VPNControllerStateTests: XCTestCase {
         XCTAssertEqual(client.startCallCount, 1)
         XCTAssertTrue(ctrl.state.isConnected)
     }
+
+    func testConnectConflictAutomaticallyRecoversSameUserSessionAndErrorsOnForeignSession() async {
+        let conflictError = VPNError.unknown("Другая активная VPN-сессия уже запущена в системе")
+
+        // Case 1: Same user's active session exists -> connect recovers into .connected
+        do {
+            let client = FakeSessionClient()
+            let existingID = UUID()
+            let existingSnap = SessionStatusSnapshot(
+                sessionID: existingID,
+                phase: .connected,
+                isRunning: true,
+                interfaceName: "utun9",
+                ipAddress: "10.0.0.2",
+                routes: ["10.0.0.0/8"]
+            )
+            client.startOutcomes = [.confirmedRejection(conflictError)]
+            client.activeSessionResult = .success(existingSnap)
+            let (ctrl, defaults, suite) = makeController(client: client)
+            defer { defaults.removePersistentDomain(forName: suite) }
+
+            ctrl.connect(profile: sampleProfile, vpnPassword: "pw", certPassword: "", otp: "")
+            for _ in 0..<40 {
+                if ctrl.state.isConnected { break }
+                try? await Task.sleep(nanoseconds: 25_000_000)
+            }
+            XCTAssertEqual(client.activeSessionCallCount, 1)
+            guard case .connected(let session) = ctrl.state else {
+                return XCTFail("Expected recovery into .connected, got \(ctrl.state)")
+            }
+            XCTAssertEqual(session.sessionID, existingID)
+        }
+
+        // Case 2: Foreign user's session (queryActiveSession returns nil) -> connect reports error
+        do {
+            let client = FakeSessionClient()
+            client.startOutcomes = [.confirmedRejection(conflictError)]
+            client.activeSessionResult = .success(nil)
+            let (ctrl, defaults, suite) = makeController(client: client)
+            defer { defaults.removePersistentDomain(forName: suite) }
+
+            ctrl.connect(profile: sampleProfile, vpnPassword: "pw", certPassword: "", otp: "")
+            for _ in 0..<40 {
+                if case .error = ctrl.state { break }
+                try? await Task.sleep(nanoseconds: 25_000_000)
+            }
+            XCTAssertEqual(client.activeSessionCallCount, 1)
+            guard case .error(let err) = ctrl.state else {
+                return XCTFail("Expected .error for foreign session, got \(ctrl.state)")
+            }
+            XCTAssertEqual(err, conflictError)
+        }
+    }
 }

@@ -88,8 +88,8 @@ public struct WindowsStopTimings: Equatable, Sendable {
     public let rollbackMs: Int
 }
 
-/// Manages single-active-session ownership, SID + Logon LUID isolation, idempotent start/stop,
-/// and startup journal recovery for `TunvireoVPNWindowsHelper`.
+/// Manages single-active-session ownership, SID isolation, idempotent start/stop,
+/// stale-session reconciliation, and startup journal recovery for `TunvireoVPNWindowsHelper`.
 public final class WindowsHelperSessionCoordinator: @unchecked Sendable {
     private let lock = NSLock()
     private let backend: WindowsSessionBackendProtocol
@@ -208,25 +208,39 @@ public final class WindowsHelperSessionCoordinator: @unchecked Sendable {
                 return fail(request.requestID, "validationFailed", "Malformed startSession payload: \(error.localizedDescription)")
             }
 
-            let sessionID = decoded.request.sessionID
-            lock.lock()
-            if let existingID = activeSessionID {
-                if existingID == sessionID,
-                   let owner = activeOwner,
-                   owner.sid == client.sid && owner.logonLUID == client.logonLUID,
-                   activePhase != .starting,
-                   let snap = lastSnapshot, snap.sessionID == existingID {
-                    lock.unlock()
-                    return WindowsIPCResponse(requestID: request.requestID, ok: true, status: snap)
-                }
-                lock.unlock()
-                return fail(request.requestID, "networkError", "Другая активная VPN-сессия уже запущена в системе")
+            guard !client.sid.isEmpty else {
+                return fail(request.requestID, "trustVerificationFailed", "Не удалось определить SID пользователя")
             }
-            cancelRequestedSessionIDs.remove(sessionID)
-            activeSessionID = sessionID
-            activeOwner = client
-            activePhase = .starting
-            lock.unlock()
+
+            let sessionID = decoded.request.sessionID
+            while true {
+                lock.lock()
+                if let existingID = activeSessionID {
+                    let existingOwner = activeOwner
+                    let canCheckDead = (activePhase != .starting && rollbackInFlightSessionID != existingID)
+                    let isIdempotentRepeat = (
+                        existingID == sessionID &&
+                        existingOwner.map { isSameOwner($0, client) } == true &&
+                        activePhase != .starting
+                    )
+                    let idempotentSnap = (isIdempotentRepeat && lastSnapshot?.sessionID == existingID) ? lastSnapshot : nil
+                    lock.unlock()
+
+                    if canCheckDead && reconcileStaleSessionIfDead(sessionID: existingID) {
+                        continue
+                    }
+                    if let snap = idempotentSnap {
+                        return WindowsIPCResponse(requestID: request.requestID, ok: true, status: snap)
+                    }
+                    return fail(request.requestID, "networkError", "Другая активная VPN-сессия уже запущена в системе")
+                }
+                cancelRequestedSessionIDs.remove(sessionID)
+                activeSessionID = sessionID
+                activeOwner = storedOwner(from: client)
+                activePhase = .starting
+                lock.unlock()
+                break
+            }
 
             let startOutcome = backend.startDetailedWithToken(
                 request: decoded.request,
@@ -236,14 +250,26 @@ public final class WindowsHelperSessionCoordinator: @unchecked Sendable {
             )
             if startOutcome.ok, let snap = startOutcome.snapshot {
                 if isCancelRequested(sessionID: sessionID) {
-                    _ = stopAndFinalize(sessionID: sessionID, failureMessage: nil)
-                    return fail(request.requestID, "userCancelled", VPNError.userCancelled.displayMessage)
+                    let stopOutcome = stopAndFinalize(sessionID: sessionID, failureMessage: nil)
+                    return failStartAfterStop(
+                        request.requestID,
+                        sessionID: sessionID,
+                        stopOutcome: stopOutcome,
+                        fallbackCategory: "userCancelled",
+                        message: stopOutcome.errorMessage ?? VPNError.userCancelled.displayMessage
+                    )
                 }
                 if !decoded.request.routingMode.isCoexistence {
                     guard let policy = snap.appliedPolicy else {
                         let stopOutcome = stopAndFinalize(sessionID: sessionID, failureMessage: "Не удалось рассчитать политику serverDefault")
                         let msg = stopOutcome.errorMessage ?? "Не удалось рассчитать политику serverDefault"
-                        return fail(request.requestID, "networkError", msg)
+                        return failStartAfterStop(
+                            request.requestID,
+                            sessionID: sessionID,
+                            stopOutcome: stopOutcome,
+                            fallbackCategory: "networkError",
+                            message: msg
+                        )
                     }
                     if case .failure(let failure) = networkApplier.applyPolicy(
                         sessionID: sessionID,
@@ -252,7 +278,13 @@ public final class WindowsHelperSessionCoordinator: @unchecked Sendable {
                     ) {
                         let stopOutcome = stopAndFinalize(sessionID: sessionID, failureMessage: failure.error.displayMessage)
                         let msg = stopOutcome.errorMessage ?? failure.error.displayMessage
-                        return fail(request.requestID, "networkError", msg)
+                        return failStartAfterStop(
+                            request.requestID,
+                            sessionID: sessionID,
+                            stopOutcome: stopOutcome,
+                            fallbackCategory: "networkError",
+                            message: msg
+                        )
                     }
                 }
                 lock.lock()
@@ -263,8 +295,14 @@ public final class WindowsHelperSessionCoordinator: @unchecked Sendable {
                 }
                 lock.unlock()
                 if cancelledDuringApply {
-                    _ = stopAndFinalize(sessionID: sessionID, failureMessage: nil)
-                    return fail(request.requestID, "userCancelled", VPNError.userCancelled.displayMessage)
+                    let stopOutcome = stopAndFinalize(sessionID: sessionID, failureMessage: nil)
+                    return failStartAfterStop(
+                        request.requestID,
+                        sessionID: sessionID,
+                        stopOutcome: stopOutcome,
+                        fallbackCategory: "userCancelled",
+                        message: stopOutcome.errorMessage ?? VPNError.userCancelled.displayMessage
+                    )
                 }
                 return WindowsIPCResponse(requestID: request.requestID, ok: true, status: snap)
             } else {
@@ -302,7 +340,7 @@ public final class WindowsHelperSessionCoordinator: @unchecked Sendable {
             }
             guard let owner = activeOwner, isSameOwner(owner, client) else {
                 lock.unlock()
-                return fail(request.requestID, "trustVerificationFailed", "Сессия принадлежит другому пользователю или сеансу входа")
+                return fail(request.requestID, "trustVerificationFailed", "Сессия принадлежит другому пользователю")
             }
             cancelRequestedSessionIDs.insert(sid)
             activePhase = .stopping
@@ -331,9 +369,26 @@ public final class WindowsHelperSessionCoordinator: @unchecked Sendable {
             }
             let isNonActiveLast = (activeSessionID != sid && lastSnapshot?.sessionID == sid)
             let savedLast = (lastSnapshot?.sessionID == sid) ? lastSnapshot : nil
+            let canCheckDead = (activeSessionID == sid && activePhase != .starting && rollbackInFlightSessionID != sid)
             lock.unlock()
 
             let backendSnap = isNonActiveLast ? nil : backend.status(sessionID: sid)
+            if canCheckDead,
+               let snap = backendSnap,
+               snap.sessionID == sid,
+               !snap.isRunning,
+               !snap.phase.isActive {
+                switch finishTerminatedSession(sessionID: sid) {
+                case .finished(let final):
+                    return WindowsIPCResponse(requestID: request.requestID, ok: true, status: final ?? snap)
+                case .timedOut(let stoppingSnap):
+                    return WindowsIPCResponse(
+                        requestID: request.requestID,
+                        ok: true,
+                        status: stoppingSnap ?? SessionStatusSnapshot(sessionID: sid, phase: .stopping, isRunning: true)
+                    )
+                }
+            }
             lock.lock()
             let reconciled = reconcileSnapshotLocked(targetSessionID: sid, candidate: backendSnap ?? savedLast ?? ((lastSnapshot?.sessionID == sid) ? lastSnapshot : nil))
             lock.unlock()
@@ -360,10 +415,22 @@ public final class WindowsHelperSessionCoordinator: @unchecked Sendable {
                 return WindowsIPCResponse(requestID: request.requestID, ok: true, status: nil)
             }
             let savedLast = (lastSnapshot?.sessionID == currentID) ? lastSnapshot : nil
+            let canCheckDead = (activePhase != .starting && rollbackInFlightSessionID != currentID)
             let w = startupWarnings
             lock.unlock()
 
             let backendSnap = backend.status(sessionID: currentID)
+            if canCheckDead,
+               let snap = backendSnap,
+               snap.sessionID == currentID,
+               !snap.isRunning,
+               !snap.phase.isActive {
+                _ = finishTerminatedSession(sessionID: currentID)
+                lock.lock()
+                let updatedWarnings = startupWarnings
+                lock.unlock()
+                return WindowsIPCResponse(requestID: request.requestID, ok: true, status: nil, warnings: updatedWarnings.isEmpty ? nil : updatedWarnings)
+            }
             lock.lock()
             let reconciled = reconcileSnapshotLocked(targetSessionID: currentID, candidate: backendSnap ?? savedLast)
             lock.unlock()
@@ -382,7 +449,7 @@ public final class WindowsHelperSessionCoordinator: @unchecked Sendable {
                 lock.unlock()
                 return fail(request.requestID, "trustVerificationFailed", "Нельзя присвоить сессию другого пользователя")
             }
-            activeOwner = client
+            activeOwner = storedOwner(from: client)
             let savedLast = (lastSnapshot?.sessionID == currentID) ? lastSnapshot : nil
             lock.unlock()
 
@@ -603,8 +670,61 @@ public final class WindowsHelperSessionCoordinator: @unchecked Sendable {
         return .finished(snap)
     }
 
+    private func storedOwner(from client: WindowsClientIdentity) -> WindowsClientIdentity {
+        WindowsClientIdentity(pid: client.pid, sid: client.sid, logonLUID: client.logonLUID, impersonationToken: nil)
+    }
+
+    private func reconcileStaleSessionIfDead(sessionID existingID: UUID) -> Bool {
+        lock.lock()
+        guard activeSessionID == existingID,
+              activePhase != .starting,
+              rollbackInFlightSessionID != existingID else {
+            lock.unlock()
+            return false
+        }
+        lock.unlock()
+
+        guard let snap = backend.status(sessionID: existingID),
+              snap.sessionID == existingID,
+              !snap.isRunning,
+              !snap.phase.isActive else {
+            return false
+        }
+
+        if case .finished = finishTerminatedSession(sessionID: existingID) {
+            lock.lock()
+            let cleared = (activeSessionID != existingID)
+            lock.unlock()
+            return cleared
+        }
+        return false
+    }
+
+    private func failStartAfterStop(
+        _ requestID: UUID,
+        sessionID: UUID,
+        stopOutcome: StopOutcome,
+        fallbackCategory: String,
+        message: String
+    ) -> WindowsIPCResponse {
+        lock.lock()
+        let stillActive = (activeSessionID == sessionID)
+        lock.unlock()
+        if !stopOutcome.ok || stillActive {
+            let snap = stopOutcome.snapshot ?? SessionStatusSnapshot(sessionID: sessionID, phase: .stopping, isRunning: true)
+            return WindowsIPCResponse(
+                requestID: requestID,
+                ok: false,
+                status: snap,
+                errorCategory: "stopFailed",
+                errorMessage: message
+            )
+        }
+        return fail(requestID, fallbackCategory, message)
+    }
+
     private func isSameOwner(_ a: WindowsClientIdentity, _ b: WindowsClientIdentity) -> Bool {
-        a.sid == b.sid && a.logonLUID == b.logonLUID
+        !a.sid.isEmpty && a.sid == b.sid
     }
 
     private static func errorCategory(for error: VPNError?) -> String {

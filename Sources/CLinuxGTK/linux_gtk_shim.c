@@ -94,8 +94,12 @@ struct oc_gtk_app {
     GtkWidget *disconnect_btn;
     GtkWidget *cancel_btn;
     GtkWidget *save_btn;
+    GtkWidget *add_btn;
+    GtkWidget *delete_btn;
     GtkWidget *export_btn;
     GtkWidget *import_btn;
+    GtkWidget *menu_btn;
+    GtkWidget *menu_popover;
     GtkWidget *check_btn;
     GtkWidget *routes_btn;
     GtkWidget *routes_window;
@@ -467,12 +471,48 @@ static void tray_quit(void *data) {
     oc_gtk_app *app = data;
     if (app->cbs.on_quit_request) app->cbs.on_quit_request(app->cbs.ctx);
 }
+static void set_icon_btn_tooltip(GtkWidget *btn, const char *text) {
+    if (!btn || !text) return;
+    gtk_widget_set_tooltip_text(btn, text);
+    gtk_accessible_update_property(GTK_ACCESSIBLE(btn), GTK_ACCESSIBLE_PROPERTY_LABEL, text, -1);
+}
+
+static GtkWidget *make_menu_item_button(const char *label) {
+    GtkWidget *btn = gtk_button_new();
+    GtkWidget *lbl = gtk_label_new(label ? label : "");
+    gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
+    gtk_widget_set_hexpand(lbl, TRUE);
+    gtk_button_set_child(GTK_BUTTON(btn), lbl);
+    gtk_widget_add_css_class(btn, "flat");
+    gtk_widget_set_hexpand(btn, TRUE);
+    return btn;
+}
+
+static void set_menu_item_label(GtkWidget *btn, const char *val) {
+    if (!btn || !val) return;
+    GtkWidget *child = gtk_button_get_child(GTK_BUTTON(btn));
+    if (GTK_IS_LABEL(child)) {
+        gtk_label_set_text(GTK_LABEL(child), val);
+    } else {
+        gtk_button_set_label(GTK_BUTTON(btn), val);
+    }
+}
+
+static void on_menu_item_popdown(GtkButton *btn, gpointer data) {
+    (void)btn;
+    oc_gtk_app *app = (oc_gtk_app *)data;
+    if (app && app->menu_popover) {
+        gtk_popover_popdown(GTK_POPOVER(app->menu_popover));
+    }
+}
+
 static void tray_availability(void *data, gboolean available) {
     oc_gtk_app *app = data;
     if (!app->window_alive) return;
-    if (app->tray_btn) gtk_button_set_label(GTK_BUTTON(app->tray_btn),
-        available ? (app->tray_hide_label ? app->tray_hide_label : "Hide to tray") :
-                    (app->tray_minimize_label ? app->tray_minimize_label : "Minimize"));
+    const char *label = available
+        ? (app->tray_hide_label ? app->tray_hide_label : "Hide to tray")
+        : (app->tray_minimize_label ? app->tray_minimize_label : "Minimize");
+    set_menu_item_label(app->tray_btn, label);
     // A vanished panel must never strand a window or a running VPN in the background.
     if (!available && app->tray_hidden) oc_gtk_show_window(app);
 }
@@ -542,6 +582,17 @@ static void on_window_destroy(GtkWidget *win, gpointer data) {
         g_application_release(G_APPLICATION(app->gtk_app));
     }
     app->tray_btn = NULL;
+    app->menu_btn = NULL;
+    app->menu_popover = NULL;
+    app->add_btn = NULL;
+    app->delete_btn = NULL;
+    app->save_btn = NULL;
+    app->export_btn = NULL;
+    app->import_btn = NULL;
+    app->about_btn = NULL;
+    app->update_btn = NULL;
+    app->check_btn = NULL;
+    app->routes_btn = NULL;
     app->window_alive = 0;
     app->window = NULL;
     app->status_title = NULL;
@@ -579,6 +630,65 @@ static void on_activate(GtkApplication *gtk_app, gpointer data) {
     g_signal_connect(app->window, "close-request", G_CALLBACK(on_close_request), app);
     g_signal_connect(app->window, "destroy", G_CALLBACK(on_window_destroy), app);
 
+    /* GNOME-native HeaderBar with a single Actions popover menu (no duplicate minimize icon) */
+    GtkWidget *header = gtk_header_bar_new();
+    gtk_window_set_titlebar(GTK_WINDOW(app->window), header);
+
+    app->menu_btn = gtk_menu_button_new();
+    gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(app->menu_btn), "open-menu-symbolic");
+    set_icon_btn_tooltip(app->menu_btn, "Actions");
+    app->menu_popover = gtk_popover_new();
+    GtkWidget *menu_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+    gtk_widget_set_margin_top(menu_box, 6);
+    gtk_widget_set_margin_bottom(menu_box, 6);
+    gtk_widget_set_margin_start(menu_box, 6);
+    gtk_widget_set_margin_end(menu_box, 6);
+
+    app->connect_onetime_btn = make_menu_item_button("Connect Once");
+    g_signal_connect(app->connect_onetime_btn, "clicked", G_CALLBACK(on_menu_item_popdown), app);
+    wire_button(app->connect_onetime_btn, app->cbs.on_connect_onetime, app->cbs.ctx);
+    gtk_box_append(GTK_BOX(menu_box), app->connect_onetime_btn);
+
+    app->tray_btn = make_menu_item_button("Minimize");
+    g_signal_connect(app->tray_btn, "clicked", G_CALLBACK(on_menu_item_popdown), app);
+    g_signal_connect(app->tray_btn, "clicked", G_CALLBACK(on_tray_hide_clicked), app);
+    gtk_box_append(GTK_BOX(menu_box), app->tray_btn);
+
+    gtk_box_append(GTK_BOX(menu_box), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
+
+    app->import_btn = make_menu_item_button("Import");
+    g_signal_connect(app->import_btn, "clicked", G_CALLBACK(on_menu_item_popdown), app);
+    g_signal_connect(app->import_btn, "clicked", G_CALLBACK(on_import_clicked), app);
+    gtk_box_append(GTK_BOX(menu_box), app->import_btn);
+
+    app->export_btn = make_menu_item_button("Export");
+    g_signal_connect(app->export_btn, "clicked", G_CALLBACK(on_menu_item_popdown), app);
+    g_signal_connect(app->export_btn, "clicked", G_CALLBACK(on_export_clicked), app);
+    gtk_box_append(GTK_BOX(menu_box), app->export_btn);
+
+    app->delete_btn = make_menu_item_button("Delete profile");
+    g_signal_connect(app->delete_btn, "clicked", G_CALLBACK(on_menu_item_popdown), app);
+    wire_button(app->delete_btn, app->cbs.on_delete_profile, app->cbs.ctx);
+    gtk_box_append(GTK_BOX(menu_box), app->delete_btn);
+
+    gtk_box_append(GTK_BOX(menu_box), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
+
+    app->update_btn = make_menu_item_button("Check for updates");
+    g_signal_connect(app->update_btn, "clicked", G_CALLBACK(on_menu_item_popdown), app);
+    wire_button(app->update_btn, app->cbs.on_check_updates, app->cbs.ctx);
+    gtk_box_append(GTK_BOX(menu_box), app->update_btn);
+
+    app->about_btn = make_menu_item_button(app->about_title ? app->about_title : "About Tunvireo VPN");
+    g_signal_connect(app->about_btn, "clicked", G_CALLBACK(on_menu_item_popdown), app);
+    g_signal_connect(app->about_btn, "clicked", G_CALLBACK(on_about_clicked), app);
+    gtk_box_append(GTK_BOX(menu_box), app->about_btn);
+
+    gtk_popover_set_child(GTK_POPOVER(app->menu_popover), menu_box);
+    gtk_menu_button_set_popover(GTK_MENU_BUTTON(app->menu_btn), app->menu_popover);
+
+    /* Pack only the menu button: visual order is [Menu] [Minimize] [Maximize] [Close] */
+    gtk_header_bar_pack_end(GTK_HEADER_BAR(header), app->menu_btn);
+
     GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_widget_set_margin_top(root, 14);
     gtk_widget_set_margin_bottom(root, 14);
@@ -586,72 +696,57 @@ static void on_activate(GtkApplication *gtk_app, gpointer data) {
     gtk_widget_set_margin_end(root, 14);
     gtk_window_set_child(GTK_WINDOW(app->window), root);
 
-    /* Status card */
-    GtkWidget *status_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    /* Status card with a single contextual primary action button */
+    GtkWidget *status_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
     GtkWidget *status_labels = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
     app->status_title = gtk_label_new("");
     gtk_label_set_xalign(GTK_LABEL(app->status_title), 0.0f);
+    gtk_widget_add_css_class(app->status_title, "title-4");
     app->status_subtitle = gtk_label_new("");
     gtk_label_set_xalign(GTK_LABEL(app->status_subtitle), 0.0f);
+    gtk_label_set_ellipsize(GTK_LABEL(app->status_subtitle), PANGO_ELLIPSIZE_END);
+    gtk_widget_add_css_class(app->status_subtitle, "dim-label");
     gtk_box_append(GTK_BOX(status_labels), app->status_title);
     gtk_box_append(GTK_BOX(status_labels), app->status_subtitle);
     gtk_widget_set_hexpand(status_labels, TRUE);
     gtk_box_append(GTK_BOX(status_box), status_labels);
 
     app->connect_btn = gtk_button_new_with_label("Connect");
-    app->connect_onetime_btn = gtk_button_new_with_label("Connect Once");
+    gtk_widget_add_css_class(app->connect_btn, "suggested-action");
+    gtk_widget_set_valign(app->connect_btn, GTK_ALIGN_CENTER);
     app->cancel_btn = gtk_button_new_with_label("Cancel");
+    gtk_widget_set_valign(app->cancel_btn, GTK_ALIGN_CENTER);
+    gtk_widget_set_visible(app->cancel_btn, FALSE);
     app->disconnect_btn = gtk_button_new_with_label("Disconnect");
+    gtk_widget_add_css_class(app->disconnect_btn, "destructive-action");
+    gtk_widget_set_valign(app->disconnect_btn, GTK_ALIGN_CENTER);
+    gtk_widget_set_visible(app->disconnect_btn, FALSE);
     wire_button(app->connect_btn, app->cbs.on_connect, app->cbs.ctx);
-    wire_button(app->connect_onetime_btn, app->cbs.on_connect_onetime, app->cbs.ctx);
     wire_button(app->cancel_btn, app->cbs.on_cancel, app->cbs.ctx);
     wire_button(app->disconnect_btn, app->cbs.on_disconnect, app->cbs.ctx);
     gtk_box_append(GTK_BOX(status_box), app->connect_btn);
-    gtk_box_append(GTK_BOX(status_box), app->connect_onetime_btn);
     gtk_box_append(GTK_BOX(status_box), app->cancel_btn);
     gtk_box_append(GTK_BOX(status_box), app->disconnect_btn);
     gtk_box_append(GTK_BOX(root), status_box);
-    app->tray_btn = gtk_button_new_with_label("Minimize");
-    gtk_widget_set_halign(app->tray_btn, GTK_ALIGN_END);
-    g_signal_connect(app->tray_btn, "clicked", G_CALLBACK(on_tray_hide_clicked), app);
-    GtkWidget *action_bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    gtk_widget_set_halign(action_bar, GTK_ALIGN_END);
-    app->about_btn = gtk_button_new_with_label(app->about_title ? app->about_title : "About Tunvireo VPN");
-    g_signal_connect(app->about_btn, "clicked", G_CALLBACK(on_about_clicked), app);
-    gtk_box_append(GTK_BOX(action_bar), app->about_btn);
-    app->update_btn = gtk_button_new_with_label("Check for updates");
-    wire_button(app->update_btn, app->cbs.on_check_updates, app->cbs.ctx);
-    gtk_box_append(GTK_BOX(action_bar), app->update_btn);
-
-    gtk_box_append(GTK_BOX(action_bar), app->tray_btn);
-    gtk_box_append(GTK_BOX(root), action_bar);
 
     app->banner_label = gtk_label_new("");
     gtk_label_set_wrap(GTK_LABEL(app->banner_label), TRUE);
     gtk_label_set_xalign(GTK_LABEL(app->banner_label), 0.0f);
     gtk_box_append(GTK_BOX(root), app->banner_label);
 
-    /* Profile selector bar */
+    /* Profile selector bar (dropdown + New + Save) */
     GtkWidget *profile_bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     const char *empty_list[] = { NULL };
     app->profile_dropdown = gtk_drop_down_new_from_strings(empty_list);
     gtk_widget_set_hexpand(app->profile_dropdown, TRUE);
     g_signal_connect(app->profile_dropdown, "notify::selected", G_CALLBACK(on_profile_changed), app);
-    GtkWidget *add_btn = gtk_button_new_with_label("+");
-    GtkWidget *del_btn = gtk_button_new_with_label("-");
-    app->export_btn = gtk_button_new_with_label("Export");
-    app->import_btn = gtk_button_new_with_label("Import");
+    app->add_btn = gtk_button_new_from_icon_name("list-add-symbolic");
+    set_icon_btn_tooltip(app->add_btn, "New");
     app->save_btn = gtk_button_new_with_label("Save");
-    wire_button(add_btn, app->cbs.on_add_profile, app->cbs.ctx);
-    wire_button(del_btn, app->cbs.on_delete_profile, app->cbs.ctx);
-    g_signal_connect(app->export_btn, "clicked", G_CALLBACK(on_export_clicked), app);
-    g_signal_connect(app->import_btn, "clicked", G_CALLBACK(on_import_clicked), app);
+    wire_button(app->add_btn, app->cbs.on_add_profile, app->cbs.ctx);
     wire_button(app->save_btn, app->cbs.on_save, app->cbs.ctx);
     gtk_box_append(GTK_BOX(profile_bar), app->profile_dropdown);
-    gtk_box_append(GTK_BOX(profile_bar), add_btn);
-    gtk_box_append(GTK_BOX(profile_bar), del_btn);
-    gtk_box_append(GTK_BOX(profile_bar), app->export_btn);
-    gtk_box_append(GTK_BOX(profile_bar), app->import_btn);
+    gtk_box_append(GTK_BOX(profile_bar), app->add_btn);
     gtk_box_append(GTK_BOX(profile_bar), app->save_btn);
     gtk_box_append(GTK_BOX(root), profile_bar);
 
@@ -833,7 +928,7 @@ static void set_exp(GtkWidget *w, const char *val) {
 }
 
 void oc_gtk_set_update_label(oc_gtk_app *app, const char *label) {
-    if (app) set_btn(app->update_btn, label);
+    if (app) set_menu_item_label(app->update_btn, label);
 }
 
 typedef struct {
@@ -872,7 +967,7 @@ void oc_gtk_set_about(oc_gtk_app *app, const char *title, const char *body, cons
     app->about_title = g_strdup(title);
     app->about_body = g_strdup(body);
     app->about_close = g_strdup(close_label);
-    set_btn(app->about_btn, app->about_title);
+    set_menu_item_label(app->about_btn, app->about_title);
     if (app->about_window) {
         gtk_window_set_title(GTK_WINDOW(app->about_window), app->about_title);
         gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(app->about_text)), app->about_body, -1);
@@ -944,12 +1039,15 @@ void oc_gtk_apply_labels(oc_gtk_app *app, const oc_gtk_labels *l) {
     if (!app || !app->window_alive || !l) return;
     if (app->window && l->window_title) gtk_window_set_title(GTK_WINDOW(app->window), l->window_title);
     set_btn(app->connect_btn, l->connect_btn);
-    set_btn(app->connect_onetime_btn, l->connect_onetime_btn);
+    set_menu_item_label(app->connect_onetime_btn, l->connect_onetime_btn);
     set_btn(app->cancel_btn, l->cancel_btn);
     set_btn(app->disconnect_btn, l->disconnect_btn);
     set_btn(app->save_btn, l->save_btn);
-    set_btn(app->export_btn, l->export_btn);
-    set_btn(app->import_btn, l->import_btn);
+    set_icon_btn_tooltip(app->add_btn, l->add_profile_btn);
+    set_menu_item_label(app->delete_btn, l->delete_profile_btn);
+    set_menu_item_label(app->export_btn, l->export_btn);
+    set_menu_item_label(app->import_btn, l->import_btn);
+    set_icon_btn_tooltip(app->menu_btn, l->menu_btn_tooltip);
     set_btn(app->check_btn, l->check_conflicts_btn);
     set_btn(app->routes_btn, l->view_routes_btn);
     g_free(app->tray_hide_label);
@@ -1004,10 +1102,18 @@ void oc_gtk_set_status(oc_gtk_app *app, const char *title, const char *subtitle,
     if (!app || !app->window_alive || !app->status_title) return;
     gtk_label_set_text(GTK_LABEL(app->status_title), title ? title : "");
     gtk_label_set_text(GTK_LABEL(app->status_subtitle), subtitle ? subtitle : "");
-    gtk_widget_set_sensitive(app->connect_btn, !is_connected && !is_busy);
-    gtk_widget_set_sensitive(app->connect_onetime_btn, !is_connected && !is_busy);
-    gtk_widget_set_sensitive(app->cancel_btn, is_busy);
-    gtk_widget_set_sensitive(app->disconnect_btn, is_connected);
+    gboolean show_disconnect = (is_connected != 0 && is_busy == 0);
+    gboolean show_cancel = (is_busy != 0);
+    gboolean show_connect = (!show_disconnect && !show_cancel);
+    gtk_widget_set_visible(app->connect_btn, show_connect);
+    gtk_widget_set_sensitive(app->connect_btn, show_connect);
+    gtk_widget_set_visible(app->cancel_btn, show_cancel);
+    gtk_widget_set_sensitive(app->cancel_btn, show_cancel);
+    gtk_widget_set_visible(app->disconnect_btn, show_disconnect);
+    gtk_widget_set_sensitive(app->disconnect_btn, show_disconnect);
+    if (app->connect_onetime_btn) {
+        gtk_widget_set_sensitive(app->connect_onetime_btn, show_connect);
+    }
     oc_linux_tray_set_connected(app->tray, is_connected != 0);
 }
 

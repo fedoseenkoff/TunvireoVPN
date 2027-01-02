@@ -1698,6 +1698,12 @@ public final class VPNController: ObservableObjectCompatible {
                         self.logBuffer.append(L10n.tr("auth.prompt.error.helperNoInteractiveAuth"))
                     }
                 }
+                if case .confirmedRejection = outcome, Self.isAnotherSessionActiveError(err) {
+                    self.activeSessionID = nil
+                    let recovery = await self.recoverActiveSessionIfNeeded()
+                    guard self.activeGeneration == generation else { return }
+                    if recovery == .recovered { return }
+                }
                 self.handleConnectFailure(err, secretsToRedact: secretsToRedact)
 
             case .uncertainAfterSend(let reason):
@@ -1710,6 +1716,11 @@ public final class VPNController: ObservableObjectCompatible {
                 await self.checkUncertainSession()
             }
         }
+    }
+
+    private static func isAnotherSessionActiveError(_ err: VPNError) -> Bool {
+        let msg = err.displayMessage
+        return msg.contains("Другая активная VPN-сессия") || msg.contains("Другой управляемый сеанс VPN")
     }
 
     private func handleConnectFailure(_ err: VPNError, secretsToRedact: [String]) {

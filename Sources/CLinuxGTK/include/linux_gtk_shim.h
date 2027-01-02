@@ -98,6 +98,9 @@ typedef struct oc_gtk_labels {
     const char *mode_server_default;
     const char *mode_server_routes;
     const char *mode_custom_routes;
+    const char *add_profile_btn;
+    const char *delete_profile_btn;
+    const char *menu_btn_tooltip;
 } oc_gtk_labels;
 
 typedef struct oc_gtk_callbacks {

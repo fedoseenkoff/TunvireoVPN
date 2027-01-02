@@ -266,6 +266,7 @@ void oc_win_ui_show_text_dialog(oc_win_ui_app *app, const char *title_utf8, cons
 int oc_win_ui_pick_option_dialog(oc_win_ui_app *app, const char *title_utf8, const char *prompt_utf8, const char **options_utf8, int count, const char *ok_label_utf8, const char *cancel_label_utf8);
 int oc_win_ui_prompt_credentials(oc_win_ui_app *app, const oc_win_ui_credential_prompt_params *params, oc_win_ui_credential_prompt_result *out_result);
 void oc_win_ui_close_credential_prompt(oc_win_ui_app *app);
+int oc_win_ui_test_menu_update_before_about(int is_tray_menu);
 
 #ifdef __cplusplus
 }
